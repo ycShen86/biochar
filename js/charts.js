@@ -1,5 +1,5 @@
 // Small SVG charts with hover tooltips. Colours follow the validated default palette (slots 1-3).
-import { linreg, finite } from './stats.js?v=20261216145734';
+import { linreg, finite } from './stats.js?v=20261216145907';
 export const COL = ['#257de0', '#f47230', '#00b894'];
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };

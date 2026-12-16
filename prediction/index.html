@@ -142,7 +142,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216145734';
+import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216145907';
 
 const T = {
   en: { title:'Charred red oak: before → after', sub:'Each block is built from its real outline. Top = front photo, bottom = back photo. Columns: size small → large. Rows: cutting section A–F, or sorted by a grain metric.',
@@ -203,8 +203,9 @@ const scene = new THREE.Scene();
 const dark = { matches: false, addEventListener() {} };   // always the light look, whatever the computer's setting
 const setBg = () => scene.background = new THREE.Color(dark.matches ? 0x1b1c1f : 0xf4f2ee);
 setBg(); dark.addEventListener('change', () => { setBg(); if (data) buildLabels(); });
-const camera = new THREE.PerspectiveCamera(35, 1, 5, 30000);
-const controls = new OrbitControls(camera, canvas); controls.enableDamping = true;
+const pcam = new THREE.PerspectiveCamera(35, 1, 5, 30000), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 5, 30000); ocam.up.set(0, 0, -1);
+let camera = pcam;   // Top view is flat (orthographic, no rotation); the others are perspective
+const controls = new OrbitControls(pcam, canvas); controls.enableDamping = true;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8580, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(400, 900, 600); scene.add(sun);
 const under = new THREE.DirectionalLight(0xffffff, 0.8); under.position.set(-300, -800, -200); scene.add(under);
@@ -344,7 +345,7 @@ function fitPose(kind) {
   labelGroup.updateMatrixWorld(true);
   labelGroup.traverse(o => { if (!o.isSprite || !o.visible) return; const c = o.getWorldPosition(new THREE.Vector3()), hx = o.scale.x/2, hy = o.scale.y/2;
     for (const dx of [-hx, hx]) for (const dy of [-hy, hy]) P.push(c.clone().add(new THREE.Vector3(dx, dy, 0))); box.expandByPoint(c); });
-  const dir = (kind === 'top' ? TOP : kind === 'low' ? LOW : HOME).clone().normalize(), cam = camera.clone();
+  const dir = (kind === 'top' ? TOP : kind === 'low' ? LOW : HOME).clone().normalize(), cam = pcam.clone();
   const ctrl = document.getElementById('ctrl'), r = ctrl && getComputedStyle(ctrl).display !== 'none' && innerWidth > 760 ? ctrl.getBoundingClientRect() : null;
   const xl = r ? (r.right + 12)/innerWidth*2 - 1 : -1, m = 0.05, rx0 = xl + m, rx1 = 1 - m, ry0 = -1 + m, ry1 = 1 - m;
   const c0 = box.getCenter(new THREE.Vector3()), diag = box.getSize(new THREE.Vector3()).length(), right = new THREE.Vector3(), up = new THREE.Vector3(), fw = new THREE.Vector3();
@@ -364,8 +365,23 @@ function fitPose(kind) {
   const D = hi, target = solve(D).tg;
   return { pos: target.clone().addScaledVector(dir, D), target };
 }
-const view = kind => { lastView = kind; const f = fitPose(kind); if (f) flyTo(f.pos, f.target); };
-function snapView() { if (innerWidth < 4 || innerHeight < 4) return; const f = fitPose(lastView); if (f) { camAnim = null; camera.position.copy(f.pos); controls.target.copy(f.target); controls.update(); need = true; } }
+function useCam(kind) { const c = kind === 'top' ? ocam : pcam; if (camera !== c) { camAnim = null; camera = c; controls.object = c; } controls.enableRotate = c === pcam; }
+// flat top view: look straight down, zoom so blocks and labels fill the free area right of the panel
+function fitOrtho() { const box = new THREE.Box3(); for (const b of blocks) box.expandByObject(b.cell); if (box.isEmpty()) return null;
+  const P = []; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) P.push(new THREE.Vector3(x, y, z));
+  labelGroup.updateMatrixWorld(true); labelGroup.traverse(o => { if (o.isSprite && o.visible) { const c = o.getWorldPosition(new THREE.Vector3()), hx = o.scale.x/2, hy = o.scale.y/2; for (const dx of [-hx, hx]) for (const dz of [-hy, hy]) P.push(c.clone().add(new THREE.Vector3(dx, 0, dz))); } });
+  const c0 = box.getCenter(new THREE.Vector3()), D = box.getSize(new THREE.Vector3()).length()*2 + 2000, w = innerWidth, h = innerHeight;
+  ocam.left = -w/2; ocam.right = w/2; ocam.top = h/2; ocam.bottom = -h/2; ocam.position.set(c0.x, c0.y + D, c0.z); ocam.lookAt(c0); ocam.updateMatrixWorld();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const p of P) { const v = p.clone().applyMatrix4(ocam.matrixWorldInverse); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+  const ctrl = document.getElementById('ctrl'), r = ctrl && getComputedStyle(ctrl).display !== 'none' && innerWidth > 760 ? ctrl.getBoundingClientRect() : null;
+  const xl = r ? (r.right + 12)/w*2 - 1 : -1, m = 0.05, rx0 = xl + m, rx1 = 1 - m, ry0 = -1 + m, ry1 = 1 - m;
+  const z = Math.min(w*(rx1 - rx0)/2/Math.max(1, x1 - x0), h*(ry1 - ry0)/2/Math.max(1, y1 - y0));
+  const sx = (x0 + x1)/2 - (rx0 + rx1)/2*(w/2)/z, sy = (y0 + y1)/2 - (ry0 + ry1)/2*(h/2)/z;   // camera-space point that sits at the screen centre
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), fw = new THREE.Vector3(); ocam.matrixWorld.extractBasis(right, up, fw);
+  const tg = c0.clone().addScaledVector(right, sx).addScaledVector(up, sy);
+  ocam.zoom = z; ocam.position.copy(tg).add(new THREE.Vector3(0, D, 0)); controls.target.copy(tg); ocam.updateProjectionMatrix(); controls.update(); need = true; return true; }
+const view = kind => { lastView = kind; useCam(kind); if (kind === 'top') { fitOrtho(); return; } const f = fitPose(kind); if (f) flyTo(f.pos, f.target); };
+function snapView() { if (innerWidth < 4 || innerHeight < 4) return; useCam(lastView); if (lastView === 'top') { fitOrtho(); return; } const f = fitPose(lastView); if (f) { camAnim = null; camera.position.copy(f.pos); controls.target.copy(f.target); controls.update(); need = true; } }
 
 const fmt = (v, u, d = 1) => v == null || Number.isNaN(v) ? '–' : `${(+v).toFixed(d)}${u}`;
 function predLine(pred) {
@@ -662,7 +678,7 @@ canvas.addEventListener('pointerup', e => {
   let blk = null; if (hit) hit.object.traverseAncestors(a => { const f = blocks.find(b => b.cell === a); if (f) blk = f; });
   info(blk);
 });
-function resize() { if (innerWidth < 4 || innerHeight < 4) return; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.fov = innerWidth < innerHeight ? 55 : 35; camera.updateProjectionMatrix(); need = true; if (blocks.length) snapView(); }
+function resize() { if (innerWidth < 4 || innerHeight < 4) return; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); pcam.aspect = innerWidth/innerHeight; pcam.fov = innerWidth < innerHeight ? 55 : 35; pcam.updateProjectionMatrix(); ocam.left = -innerWidth/2; ocam.right = innerWidth/2; ocam.top = innerHeight/2; ocam.bottom = -innerHeight/2; ocam.updateProjectionMatrix(); need = true; if (blocks.length) snapView(); }
 addEventListener('resize', resize); window.biocharRefit = () => { resize(); snapView(); };
 controls.addEventListener('change', () => need = true);
 
