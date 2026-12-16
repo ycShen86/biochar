@@ -1,15 +1,15 @@
-import { ZH, HELP } from './i18n.js?v=20261216143842';
-import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216143842';
-import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216143842';
-import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg, GTYPES, gtype, groupTest } from './stats.js?v=20261216143842';
-import { blockFeatures } from './grain.js?v=20261216143842';
-import { View } from './review.js?v=20261216143842';
-import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip, strip } from './charts.js?v=20261216143842';
-import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216143842';
-import { glossaryHtml, miniIcon } from './glossary.js?v=20261216143842';
-import { draw3d, view3d } from './gs3d.js?v=20261216143842';
-import { ACROSS_MM as ACR } from './geom.js?v=20261216143842';
-import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216143842';
+import { ZH, HELP } from './i18n.js?v=20261216144434';
+import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216144434';
+import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216144434';
+import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg, GTYPES, gtype, groupTest } from './stats.js?v=20261216144434';
+import { blockFeatures } from './grain.js?v=20261216144434';
+import { View } from './review.js?v=20261216144434';
+import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip, strip } from './charts.js?v=20261216144434';
+import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216144434';
+import { glossaryHtml, miniIcon } from './glossary.js?v=20261216144434';
+import { draw3d, view3d } from './gs3d.js?v=20261216144434';
+import { ACROSS_MM as ACR } from './geom.js?v=20261216144434';
+import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216144434';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const qLang = new URLSearchParams(location.search).get('lang'); if (qLang === 'en' || qLang === 'zh') localStorage.setItem('bw-lang', qLang);
@@ -145,7 +145,7 @@ function metricsPanel() {
 }
 
 /* ---------------- grain features (computed in a worker, cached in annotations/grain_features.json) ---------------- */
-const worker = new Worker(new URL('./grain_worker.js?v=20261216143842', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
+const worker = new Worker(new URL('./grain_worker.js?v=20261216144434', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
 worker.onmessage = e => { const p = pending.get(e.data.id); pending.delete(e.data.id); e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data.f); };
 const grainHash = a => JSON.stringify([a.before?.file, a.before?.outline, a.along_mm]);
 let grainBusy = false, grainT = null, grainSaveT = null;
@@ -180,7 +180,7 @@ function drawGrainTypes(R) {
   const zh = lang === 'zh', host = $('#gtPanels'); host.innerHTML = ''; const d = R.d.filter(r => r.gtype);
   if (!d.length) { $('#gtHead').textContent = t('waiting_grain'); return; }
   const ps = R.GT.map(([, g]) => g.p).filter(finite), any = ps.some(p => p < 0.05);
-  $('#gtHead').textContent = any ? (zh ? '有的结果在纹理类型之间有差别（见下方 p < 0.05 的图）' : 'Some results differ between grain types (panels with p < 0.05)') : (zh ? '没有结论：四种纹理类型之间没有统计上明确的差别' : 'No conclusion: no statistically clear difference between the four grain types');
+  $('#gtHead').className = 'concl ' + (any ? 'yes' : 'no'); $('#gtHead').textContent = any ? (zh ? '有的结果在纹理类型之间有差别（见下方 p < 0.05 的图）' : 'Some results differ between grain types (panels with p < 0.05)') : (zh ? '没有结论：四种纹理类型之间没有统计上明确的差别' : 'No conclusion: no statistically clear difference between the four grain types');
   const cnt = Object.fromEntries(GTYPES.map(([k]) => [k, d.filter(r => r.gtype === k)]));
   $('#gtSub').textContent = (zh ? `${d.length} 块实测木块，已扣除尺寸影响。` : `${d.length} measured blocks, size effect removed. `) + GTYPES.map(([k, n]) => `${L(n)} ${cnt[k].length}`).join(' · ') + (zh ? '。p 为同尺寸内置换检验。' : '. p = permutation test within size.');
   GT_OUT.forEach(([k, n, u], i) => { const card = document.createElement('div'); card.className = 'gtp'; const p = R.GT[i][1].p;
@@ -205,13 +205,60 @@ function compute() {
   return { blocks, d, cracks: blocks.flatMap(b => b.crackRows), GT: GT_OUT.map(([k]) => [k, groupTest(withF, k)]), E: withF.length >= 6 ? allEffects(withF) : [], M: withF.length >= 8 ? models(withF) : null, nF: withF.length };
 }
 const goto = (lab, face = 'F') => { $('[data-tab=review]').click(); select(lab + '_' + face); };
+
+/* ---------- one data-driven conclusion per Statistics chart (recomputed on every render) ---------- */
+const concl = (id, yes, html, note) => { const e = $(id); if (!e) return; e.className = 'concl ' + (yes === null ? '' : yes ? 'yes' : 'no'); e.innerHTML = html + (note ? `<small>${note}</small>` : ''); };
+const NOC = () => lang === 'zh' ? '<b>没有结论</b>' : '<b>No conclusion</b>';
+const pp = p => 'p ' + pfmt(p);
+function conclSize(id, fits, names, unit, dig) { const zh = lang === 'zh';
+  const parts = fits.map((f, i) => { if (!f) return ''; const n = names[i], b = f.b.toFixed(dig), ci = `[${f.b_lo.toFixed(dig)}, ${f.b_hi.toFixed(dig)}]`;
+    if (f.p >= 0.05) return zh ? `${NOC()}：${n}和尺寸没有明确关系（${pp(f.p)}）。` : `${NOC()}: ${n} shows no clear trend with size (${pp(f.p)}).`;
+    return zh ? `<b>木块越大，${n}越${f.b > 0 ? '大' : '小'}</b>：每长 1 英寸 ${f.b > 0 ? '+' : ''}${b}${unit}（95% CI ${ci}，${pp(f.p)}，R² = ${f.r2.toFixed(2)}）。`
+      : `<b>Bigger blocks have ${f.b > 0 ? 'more' : 'less'} ${n.toLowerCase()}</b>: ${f.b > 0 ? '+' : ''}${b}${unit} per inch (95% CI ${ci}, ${pp(f.p)}, R² = ${f.r2.toFixed(2)}).`; }).filter(Boolean);
+  if (!parts.length) return concl(id, null, zh ? '数据不够（至少要 3 块）。' : 'Not enough blocks yet (need at least 3).');
+  const yes = fits.some(f => f && f.p < 0.05), weak = fits.some(f => f && f.p < 0.05 && f.r2 < 0.3);
+  concl(id, yes, parts.join(' '), weak ? (zh ? 'R² 低于 0.3：趋势存在，但块与块之间差别很大，尺寸只解释了一小部分。' : 'R² below 0.3: the trend is real but blocks vary a lot; size explains only a small part.') : ''); }
+function conclDir(d) { const zh = lang === 'zh', tot = ['along', 'across', 'oblique'].map(k => d.reduce((a, r) => a + (r['n_' + k] || 0), 0)), all = tot.reduce((a, b) => a + b, 0);
+  if (!all) return concl('#kDir', null, zh ? '还没有裂纹数据。' : 'No cracks yet.');
+  const top = tot.indexOf(Math.max(...tot)), dn = zh ? ['顺纹', '横纹', '斜向'] : ['along the grain', 'across the grain', 'oblique'];
+  // is the top share bigger than 1/3 (all directions equally likely)? one-sided binomial, normal approx
+  const ph = tot[top]/all, z = (ph - 1/3)/Math.sqrt((1/3)*(2/3)/all), pb = 1 - normCdf(z);
+  const rows = d.filter(r => r.cracks > 0 && finite(r.share_across)), f = rows.length >= 3 ? linreg(rows.map(r => r.size), rows.map(r => r.share_across)) : null;
+  const a = pb < 0.05 ? (zh ? `<b>大多数裂纹是${dn[top]}的</b>：${all} 条中 ${tot[top]} 条（${(ph*100).toFixed(0)}%，明显多于三分之一，${pp(pb)}）。` : `<b>Most cracks run ${dn[top]}</b>: ${tot[top]} of ${all} (${(ph*100).toFixed(0)}%, clearly more than a third, ${pp(pb)}).`)
+    : (zh ? `${NOC()}：三种方向的裂纹数量差不多（最多的是${dn[top]}，${(ph*100).toFixed(0)}%，${pp(pb)}）。` : `${NOC()}: the three directions are about equally common (top: ${dn[top]}, ${(ph*100).toFixed(0)}%, ${pp(pb)}).`);
+  const b = !f ? '' : f.p < 0.05 ? (zh ? ` 木块越大，横纹裂纹的占比越${f.b > 0 ? '高' : '低'}（每英寸 ${(f.b*100).toFixed(0)} 个百分点，${pp(f.p)}）。` : ` Bigger blocks have a ${f.b > 0 ? 'higher' : 'lower'} share of across-grain cracks (${(f.b*100).toFixed(0)} points per inch, ${pp(f.p)}).`)
+    : (zh ? ` 横纹裂纹占比和尺寸：没有结论（${pp(f.p)}）。` : ` Share of across-grain cracks vs size: no conclusion (${pp(f.p)}).`);
+  concl('#kDir', pb < 0.05 || (f && f.p < 0.05), a + b); }
+function conclModel(M) { const zh = lang === 'zh'; if (!M) return concl('#kModel', null, zh ? '纹理特征算完后才有模型。' : 'Models appear once grain features are computed.');
+  const sk = TARGETS.map(([k, lab]) => ({ n: L(lab), v: 1 - M[k].logo_mae/M[k].baseline_mae })), good = sk.filter(x => x.v >= 0.1), bad = sk.filter(x => x.v < 0.1);
+  const f = x => `${x.n} ${x.v >= 0 ? '+' : ''}${(x.v*100).toFixed(0)}%`;
+  concl('#kModel', good.length > 0, (good.length ? (zh ? `<b>能比“猜平均值”更准的</b>：${good.map(f).join('，')}。` : `<b>Better than guessing the average</b>: ${good.map(f).join(', ')}.`) : '') +
+    (bad.length ? (zh ? ` ${NOC()}（不比猜平均值好 10% 以上）：${bad.map(f).join('，')}。` : ` ${NOC()} (not ≥10% better than the average): ${bad.map(f).join(', ')}.`) : ''),
+    zh ? '每次留出一个切割段做测试（LOSO），所以是对新木板的预测能力。' : 'Each cutting section is held out in turn (LOSO), so this is how well it predicts a new part of the board.'); }
+function conclPred(m, lab) { const zh = lang === 'zh'; if (!m) return concl('#kPred', null, '');
+  const pts = m.points.filter(p => finite(p.pred) && finite(p.actual)), f = pts.length >= 3 ? linreg(pts.map(p => p.pred), pts.map(p => p.actual)) : null;
+  const sk = 1 - m.logo_mae/m.baseline_mae, r = f ? Math.sign(f.b)*Math.sqrt(Math.max(0, f.r2)) : NaN;
+  if (!f || f.p >= 0.05 || f.b <= 0) return concl('#kPred', false, zh ? `${NOC()}：${lab}的预测值和实测值没有明确关系（r = ${finite(r) ? r.toFixed(2) : '–'}${f ? '，' + pp(f.p) : ''}）。` : `${NOC()}: predicted and measured ${lab.toLowerCase()} are not clearly related (r = ${finite(r) ? r.toFixed(2) : '–'}${f ? ', ' + pp(f.p) : ''}).`);
+  concl('#kPred', true, zh ? `<b>${lab}的预测和实测一致</b>（r = ${r.toFixed(2)}，${pp(f.p)}），平均误差 ${m.logo_mae.toFixed(2)} ${m.unit}，比猜平均值 ${sk >= 0 ? '好' : '差'} ${Math.abs(sk*100).toFixed(0)}%。` : `<b>Predictions track the measured ${lab.toLowerCase()}</b> (r = ${r.toFixed(2)}, ${pp(f.p)}); mean error ${m.logo_mae.toFixed(2)} ${m.unit}, ${Math.abs(sk*100).toFixed(0)}% ${sk >= 0 ? 'better' : 'worse'} than guessing the average.`); }
+function conclEff(E, oc) { const zh = lang === 'zh', es = E.filter(e => e.outcome === oc && finite(e.p)), ocn = L(OUTCOMES.find(o => o[0] === oc)[1]);
+  if (!es.length) return concl('#kEff', null, zh ? '纹理特征算完后才有结果。' : 'Results appear once grain features are computed.');
+  const sig = es.filter(e => e.p < 0.05), nm = e => L(ATTRS.find(a => a.key === e.attribute).names);
+  if (!sig.length) return concl('#kEff', false, zh ? `${NOC()}：扣除尺寸后，四个纹理特征都没有明显改变${ocn}（最小 ${pp(Math.min(...es.map(e => e.p)))}）。` : `${NOC()}: after removing size, none of the four grain features clearly changes ${ocn.toLowerCase()} (smallest ${pp(Math.min(...es.map(e => e.p)))}).`);
+  const txt = sig.map(e => zh ? `<b>${nm(e)[1]}的木块${ocn}${e.g > 0 ? '更高' : '更低'}</b>（相对${nm(e)[0]}，g = ${e.g.toFixed(2)}，${pp(e.p)}${e.loso_note === 'holds' ? '，去掉任一切割段方向都不变' : e.loso_note === 'flips' ? '，但去掉某个切割段后方向会反过来' : '，但某一组只来自个别切割段'}）`
+    : `<b>${nm(e)[1]} blocks have ${e.g > 0 ? 'higher' : 'lower'} ${ocn.toLowerCase()}</b> than ${nm(e)[0]} (g = ${e.g.toFixed(2)}, ${pp(e.p)}${e.loso_note === 'holds' ? ', holds when any one section is left out' : e.loso_note === 'flips' ? ', but flips when one section is left out' : ', but one group comes from only a few sections'})`);
+  const exp = es.length*0.05;
+  concl('#kEff', true, txt.join(zh ? '；' : '; ') + (zh ? '。' : '.'), zh ? `同时检验了 ${es.length} 个特征，纯碰运气平均会出现 ${exp.toFixed(1)} 个 p < 0.05，所以单个结果要谨慎看。` : `${es.length} features were tested, so about ${exp.toFixed(1)} would reach p < 0.05 by chance alone; treat a single hit with care.`); }
+const normCdf = z => { const t = 1/(1 + 0.2316419*Math.abs(z)), d = 0.3989423*Math.exp(-z*z/2), q = d*t*(0.3193815 + t*(-0.3565638 + t*(1.781478 + t*(-1.821256 + t*1.330274)))); return z > 0 ? 1 - q : q; };
 function renderStats() {
   if (!S.src) return; statsDirty = false; R = getR(); const { d, E, M } = R, faces = S.keys.filter(k => S.ann[k].status === 'reviewed').length;
   $('#tiles').innerHTML = [[t('Blocks measured'), d.length], [t('Faces reviewed'), `${faces} / ${S.keys.length}`], [t('Caliper factor'), `${S.cf.f.toFixed(3)} <small>n=${S.cf.n}</small>`], [t('Grain features'), `${R.nF} / ${d.length}`]]
     .map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   $('#statsNote').textContent = !d.length ? t('no_blocks') : R.nF < d.length ? t('waiting_grain') : '';
   drawGrainTypes(R);
-  drawShrink($('#cShrink'), $('#lShrink'), d, goto); drawCrack($('#cCrack'), $('#lCrack'), d, goto, false, $('#sCrackM').value || 'crack_mm'); drawDir($('#cDir'), $('#lDir'), d);
+  const fS = drawShrink($('#cShrink'), $('#lShrink'), d, goto), cmS = $('#sCrackM').value || 'crack_mm', fC = drawCrack($('#cCrack'), $('#lCrack'), d, goto, false, cmS); drawDir($('#cDir'), $('#lDir'), d);
+  conclSize('#kShrink', fS || [], [t('Across-grain shrinkage'), t('Along-grain shrinkage')], '%', 2);
+  conclSize('#kCrack', fC || [], [cmS === 'cracks' ? t('Cracks per block') : t('Total crack length (mm)').replace(/ ?\(mm\)/, '')], cmS === 'cracks' ? '' : ' mm', cmS === 'cracks' ? 2 : 0);
+  conclDir(d); conclModel(M);
   // 4. models
   if (M) {
     hbars($('#cModel'), TARGETS.map(([k, lab, unit]) => { const m = M[k], v = 1 - m.logo_mae/m.baseline_mae; return { name: L(lab), v,
@@ -219,12 +266,13 @@ function renderStats() {
       { xLabel: t('Better than guessing the average'), lo: Math.min(-0.2, ...TARGETS.map(([k]) => 1 - M[k].logo_mae/M[k].baseline_mae)), hi: 1, fmtv: v => (v*100).toFixed(0) + '%' });
     const sel = $('#selTarget'); if (!sel.options.length) for (const [k, lab] of TARGETS) sel.add(new Option(L(lab), k));
     const m = M[sel.value || TARGETS[0][0]];
+    conclPred(m, L(TARGETS.find(x => x[0] === (sel.value || TARGETS[0][0]))[1]));
     predActual($('#cPred'), m.points, { unit: m.unit, onClick: p => goto(p.label), nameP: t('predicted'), nameA: t('measured') });
     $('#tModel').innerHTML = `<table class="data"><tr><th>${t('Target')}</th><th>${lang === 'zh' ? '选中的特征' : 'features'}</th><th>LOSO MAE</th><th>${lang === 'zh' ? '猜平均值' : 'guess mean'}</th></tr>` +
       TARGETS.map(([k, lab, unit]) => `<tr><td>${L(lab)}</td><td>${M[k].feats.join(' + ')}</td><td>${M[k].logo_mae.toFixed(2)} ${unit}</td><td>${M[k].baseline_mae.toFixed(2)} ${unit}</td></tr>`).join('') + '</table>';
-  } else { $('#cModel').innerHTML = ''; $('#cPred').innerHTML = ''; $('#tModel').innerHTML = ''; }
+  } else { concl('#kPred', null, ''); $('#cModel').innerHTML = ''; $('#cPred').innerHTML = ''; $('#tModel').innerHTML = ''; }
   const so = $('#selOutcome'); if (!so.options.length) for (const [k, lab] of OUTCOMES) so.add(new Option(L(lab), k));
-  drawEff($('#cEff'), E, so.value || 'shrink_across'); const note = x => t(x);
+  drawEff($('#cEff'), E, so.value || 'shrink_across'); conclEff(E, so.value || 'shrink_across'); const note = x => t(x);
   $('#tEff').innerHTML = `<table class="data"><tr><th>${lang === 'zh' ? '属性' : 'attribute'}</th><th>${t('Outcome')}</th><th>n1/n0</th><th>g [95% CI]</th><th>Cliff δ</th><th>p</th><th>LOSO</th><th>n80</th></tr>` +
     E.map(e => `<tr class="${e.p < 0.05 ? 'sig' : ''}"><td>${L(ATTRS.find(a => a.key === e.attribute).desc)}</td><td>${L(OUTCOMES.find(o => o[0] === e.outcome)[1])}</td><td>${e.n1}/${e.n0}</td><td>${finite(e.g) ? `${e.g.toFixed(2)} [${e.g_lo.toFixed(2)}, ${e.g_hi.toFixed(2)}]` : 'n/a'}</td><td>${finite(e.delta) ? e.delta.toFixed(2) : '–'}</td><td>${finite(e.p) ? e.p.toFixed(3) : '–'}</td><td>${e.loso_note ? note(e.loso_note) : '–'}</td><td>${finite(e.n80) ? e.n80 : '–'} / ${finite(e.n80_half) ? e.n80_half : '–'}</td></tr>`).join('') + '</table>';
   // block table

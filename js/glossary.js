@@ -1,6 +1,6 @@
 // Picture glossary: what each statistics term means on a block, before and after charring.
 // Small hand-drawn SVG schematics (not data). Crack-direction colours match the charts (blue along, orange across, aqua oblique).
-import { COL } from './charts.js?v=20261216143842';
+import { COL } from './charts.js?v=20261216144434';
 const WOOD = '#ead9bd', WOODL = '#c9ab7c', CHAR = '#4a4340', INK = '#191919', MUT = '#8a8f96', CRK = '#ffd43b', HI = '#c2410c';
 const svg = (inner, w = 150, h = 120) => `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-hidden="true">${inner}</svg>`;
 const defs = `<defs><marker id="ga" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${INK}"/></marker></defs>`;
