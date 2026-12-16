@@ -142,7 +142,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216062920';
+import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216141042';
 
 const T = {
   en: { title:'Charred red oak: before → after', sub:'Each block is built from its real outline. Top = front photo, bottom = back photo. Columns: size small → large. Rows: cutting section A–F, or sorted by a grain metric.',
@@ -347,19 +347,25 @@ function fitPose(kind) {
   const dir = (kind === 'top' ? TOP : kind === 'low' ? LOW : HOME).clone().normalize(), cam = camera.clone();
   const ctrl = document.getElementById('ctrl'), r = ctrl && getComputedStyle(ctrl).display !== 'none' && innerWidth > 760 ? ctrl.getBoundingClientRect() : null;
   const xl = r ? (r.right + 12)/innerWidth*2 - 1 : -1, m = 0.05, rx0 = xl + m, rx1 = 1 - m, ry0 = -1 + m, ry1 = 1 - m;
-  const target = box.getCenter(new THREE.Vector3()); let D = box.getSize(new THREE.Vector3()).length()*1.2;
-  const right = new THREE.Vector3(), up = new THREE.Vector3(), fw = new THREE.Vector3();
-  for (let it = 0; it < 14; it++) {
-    cam.position.copy(target).addScaledVector(dir, D); cam.lookAt(target); cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(right, up, fw);
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const p of P) { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
-    const sc = Math.max((x1 - x0)/(rx1 - rx0), (y1 - y0)/(ry1 - ry0)), th = Math.tan(cam.fov*Math.PI/360), hy = D*th, hx = hy*cam.aspect;
-    target.addScaledVector(right, -(((rx0 + rx1)/2) - (x0 + x1)/2)*hx).addScaledVector(up, -(((ry0 + ry1)/2) - (y0 + y1)/2)*hy);
-    D *= Math.min(3, Math.max(0.33, sc));
-  }
+  const c0 = box.getCenter(new THREE.Vector3()), diag = box.getSize(new THREE.Vector3()).length(), right = new THREE.Vector3(), up = new THREE.Vector3(), fw = new THREE.Vector3();
+  // for a given distance, slide the target sideways until the content is centred in the free area; report whether it fits
+  const solve = D => { const tg = c0.clone(); let ok = false;
+    for (let it = 0; it < 12; it++) {
+      cam.position.copy(tg).addScaledVector(dir, D); cam.lookAt(tg); cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(right, up, fw);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, behind = false;
+      for (const p of P) { const v = p.clone().applyMatrix4(cam.matrixWorldInverse); if (v.z > -cam.near) { behind = true; break; } const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+      if (behind) return { ok: false, tg };
+      const hy = D*Math.tan(cam.fov*Math.PI/360), hx = hy*cam.aspect, dx = (rx0 + rx1)/2 - (x0 + x1)/2, dy = (ry0 + ry1)/2 - (y0 + y1)/2;
+      ok = x1 - x0 <= rx1 - rx0 && y1 - y0 <= ry1 - ry0;
+      if (Math.abs(dx) < 0.003 && Math.abs(dy) < 0.003) break;
+      tg.addScaledVector(right, -dx*hx*0.8).addScaledVector(up, -dy*hy*0.8); }
+    return { ok, tg }; };
+  let lo = diag*0.15, hi = diag*12; for (let i = 0; i < 28; i++) { const mid = Math.sqrt(lo*hi); if (solve(mid).ok) hi = mid; else lo = mid; }
+  const D = hi, target = solve(D).tg;
   return { pos: target.clone().addScaledVector(dir, D), target };
 }
 const view = kind => { lastView = kind; const f = fitPose(kind); if (f) flyTo(f.pos, f.target); };
-function snapView() { const f = fitPose(lastView); if (f) { camera.position.copy(f.pos); controls.target.copy(f.target); controls.update(); need = true; } }
+function snapView() { const f = fitPose(lastView); if (f) { camAnim = null; camera.position.copy(f.pos); controls.target.copy(f.target); controls.update(); need = true; } }
 
 const fmt = (v, u, d = 1) => v == null || Number.isNaN(v) ? '–' : `${(+v).toFixed(d)}${u}`;
 function predLine(pred) {
@@ -682,8 +688,8 @@ controls.addEventListener('change', () => need = true);
     blocks.push({ d, cell, pivot, before, after, live, liveWrap: lg, allStates, ghost: gh, actualLine, actualRing, base, off: (data.blocks.indexOf(d)*0.37) % 4 });
   }
   document.getElementById('load').remove();
-  applyLang(); applyMode(); applySort(); resize();
-  snapView();
+  resize(); applyLang(); applyMode(); applySort(true);
+  snapView(); setTimeout(snapView, 400);
 })();
 
 renderer.setAnimationLoop(now => {

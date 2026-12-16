@@ -1,5 +1,5 @@
 // One photo panel of the review tab (before or after): draw the photo with outline, tape, grain arrow and cracks; edit them.
-import { centroid, segDist, nearestCrack, grainArrow } from './geom.js?v=20261216062920';
+import { centroid, segDist, nearestCrack, grainArrow } from './geom.js?v=20261216141042';
 export class View {
   constructor(sec, app) {
     this.app = app; this.side = sec.dataset.side; this.cv = sec.querySelector('canvas'); this.ctx = this.cv.getContext('2d'); this.msg = sec.querySelector('.msg');
