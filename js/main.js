@@ -8,6 +8,7 @@ import { scatterFit, forest, stacked, predActual, hbars, legend, COL } from './c
 import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const qLang = new URLSearchParams(location.search).get('lang'); if (qLang === 'en' || qLang === 'zh') localStorage.setItem('bw-lang', qLang);
 let lang = localStorage.getItem('bw-lang') || 'zh';
 const t = s => lang === 'zh' ? (ZH[s] ?? s) : (s === 'size_warn' ? '⚠ image is now {now}, annotations were made on {was}: the file may have been rotated or replaced' : s === 'read_only' ? 'Read-only: this browser cannot write to the folder, so saves are downloads. Use Chrome or Edge to save straight into the folder.' : s === 'start_text' ? 'Press “Open folder” and pick the Biochar_train folder (with BEFORE (x0_1), AFTER (x0_2) and annotations). Photos are read on your computer only; nothing is uploaded.' : s === 'waiting_grain' ? 'Grain features are still being computed; grain effects and models appear when they are done.' : s === 'no_blocks' ? 'No block has both faces reviewed yet.' : s);
 const L = pair => pair[lang === 'zh' ? 1 : 0];
