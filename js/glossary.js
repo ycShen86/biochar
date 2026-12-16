@@ -59,3 +59,14 @@ export function glossaryHtml(lang) {
     `<div class="gl stat">${STAT_TERMS.map(([n, d]) => `<div class="gterm"><h4>${L(n)}</h4><p>${L(d)}</p></div>`).join('')}</div>`;
 }
 export const pic = k => PICS[k]?.() || '';
+// tiny icons for the two states of each grain attribute (Grain space group cards)
+export function miniIcon(key, on) {
+  const bg = `<rect x="1" y="1" width="34" height="34" rx="3" fill="${WOOD}" stroke="${WOODL}"/>`, clip = id => `<clipPath id="${id}"><rect x="1" y="1" width="34" height="34" rx="3"/></clipPath>`;
+  let g = '';
+  if (key === 'density') { const n = on ? 7 : 3; for (let i = 0; i < n; i++) g += `<rect x="${3 + i*32/n}" y="1" width="${on ? 2.2 : 3}" height="34" fill="#a98455"/>`; }
+  else if (key === 'fibre') { for (let i = 0; i < 6; i++) { const x = 5 + i*5.2, d = on ? 5 : 0; g += `<line x1="${x - d}" y1="2" x2="${x + d}" y2="34" stroke="#a98455" stroke-width="1"/>`; } }
+  else if (key === 'band_tilt') { for (let i = -1; i < 5; i++) { const x = 4 + i*8, d = on ? 9 : 0; g += `<line x1="${x - d}" y1="0" x2="${x + d}" y2="36" stroke="#a98455" stroke-width="3"/>`; } }
+  else if (key === 'band_spread') { for (let i = 0; i < 4; i++) { const x = 5 + i*8; g += on ? `<path d="M${x} 0 Q${x + 9} 18 ${x} 36" stroke="#a98455" stroke-width="3" fill="none"/>` : `<line x1="${x + 3}" y1="0" x2="${x + 3}" y2="36" stroke="#a98455" stroke-width="3"/>`; } }
+  const id = 'mi' + key + (on ? 1 : 0) + Math.random().toString(36).slice(2, 7);
+  return `<svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true"><defs>${clip(id)}</defs>${bg}<g clip-path="url(#${id})">${g}</g></svg>`;
+}

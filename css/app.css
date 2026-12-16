@@ -95,3 +95,4 @@ table.tt{border-collapse:collapse;font-variant-numeric:tabular-nums;margin:4px 0
 .vdemo .cap:empty,.vchart .cap:empty{display:none}
 #visual .cap{font-size:12px}
 .gsq .v{font-size:28px}.gsq h4{font-size:14px}
+.gico{display:flex;gap:4px;margin-bottom:4px}

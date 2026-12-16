@@ -6,7 +6,7 @@ import { blockFeatures } from './grain.js';
 import { View } from './review.js';
 import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip } from './charts.js';
 import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js';
-import { glossaryHtml } from './glossary.js';
+import { glossaryHtml, miniIcon } from './glossary.js';
 import { ACROSS_MM as ACR } from './geom.js';
 import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js';
 
@@ -303,9 +303,9 @@ function drawGrainSpace() {
   const names = k => ({ density: zh ? ['稀', '密'] : ['sparse', 'dense'], fibre: zh ? ['纤维直', '纤维斜'] : ['fibre straight', 'fibre slanted'], band_tilt: zh ? ['带直', '带斜'] : ['bands straight', 'bands slanted'], band_spread: zh ? ['带不弯', '带弯曲'] : ['bands not curved', 'bands curved'] })[k];
   if (bound) { cx.save(); cx.strokeStyle = '#e05a8a'; cx.setLineDash([6, 4]); cx.lineWidth = 1.3;
     cx.beginPath(); cx.moveTo(X(ax[2]), m.t); cx.lineTo(X(ax[2]), H - m.b); cx.moveTo(m.l, Y(ay[2])); cx.lineTo(W - m.r, Y(ay[2])); cx.stroke(); cx.restore();
-    cx.fillStyle = '#b0336a'; cx.font = '600 12px -apple-system,Segoe UI,sans-serif';
-    const nx = names(ax[0]), ny = names(ay[0]);
-    cx.textAlign = 'left'; cx.fillText(`${nx[1]} · ${ny[1]}`, X(ax[2]) + 6, m.t - 8); cx.textAlign = 'right'; cx.fillText(`${nx[0]} · ${ny[1]}`, X(ax[2]) - 6, m.t - 8);
+    const nx = names(ax[0]), ny = names(ay[0]), xb = X(ax[2]), yb = Y(ay[2]);
+    cx.fillStyle = 'rgba(176,51,106,.75)'; cx.font = '600 11.5px -apple-system,Segoe UI,sans-serif';
+    for (const [a, b] of [[0, 1], [1, 1], [0, 0], [1, 0]]) { cx.textAlign = a ? 'right' : 'left'; cx.fillText(`${nx[a]} · ${ny[b]}`, a ? W - m.r - 4 : m.l + 4, b ? m.t + 12 : H - m.b - 6); }
     cx.fillStyle = '#9aa5b1'; cx.font = '11px -apple-system,Segoe UI,sans-serif'; cx.textAlign = 'left'; cx.fillText(`${ax[2]}`, X(ax[2]) + 3, H - m.b - 4); cx.textAlign = 'right'; cx.fillText(`${ay[2]}`, W - m.r, Y(ay[2]) - 4); }
   const vals = oc ? rows.map(r => r[oc + '_adj']).filter(finite) : [], mx = vals.length ? Math.max(...vals.map(Math.abs)) : 1;
   const s = Math.min(0.42, (W - m.l - m.r)/1100*0.42*1.6);
@@ -319,11 +319,9 @@ function drawGrainSpace() {
   // legend + group averages (size-adjusted, so 0 = a typical block of the same size)
   const f1 = v => finite(v) ? (v > 0 ? '+' : '') + v.toFixed(1) : '–';
   $('#gsLegend').innerHTML = oc ? `<span>${zh ? '比同尺寸平均' : 'vs same-size average'}:</span> ${f1(-mx)} ${[-1, -0.5, 0, 0.5, 1].map(u => `<i style="background:${divCol(u*mx, mx)}"></i>`).join('')} ${f1(mx)}` : '';
-  if (!oc) { $('#gsGroups').innerHTML = `<p class="mut">${zh ? '选一个结果着色来比较各组' : 'Pick a result to colour by'}</p>`; }
-  else { const nx = names(ax[0]), ny = names(ay[0]), q = [[1, 1], [0, 1], [1, 0], [0, 0]];
-    $('#gsGroups').innerHTML = `<div class="gsg">${q.map(([a, b]) => { const g = rows.filter(r => (r[ax[0]] >= ax[2]) === !!a && (r[ay[0]] >= ay[2]) === !!b).map(r => r[oc + '_adj']).filter(finite), mu = g.length ? g.reduce((p, v) => p + v, 0)/g.length : NaN;
-      return `<div class="gsq"><h4><i style="background:${divCol(mu, mx)}"></i>${nx[a]} · ${ny[b]}</h4><div class="v">${f1(mu)}${oc.startsWith('shrink') ? '%' : ''}</div><div class="n">${zh ? '比同尺寸平均' : 'vs same-size avg'} · n = ${g.length}</div></div>`; }).join('')}</div>
-      <p class="cap" hidden>${zh ? `数值是“${L(OUTCOMES.find(o => o[0] === oc)[1])}”减去同尺寸木块的平均值。0 表示和同尺寸的一般木块一样；正数更大，负数更小。样本少的组只能看趋势。` : `Values are ${L(OUTCOMES.find(o => o[0] === oc)[1])} minus the average of blocks of the same size. 0 = like a typical block of that size. Small groups only show a tendency.`}</p>`; }
+  { const nx = names(ax[0]), ny = names(ay[0]), q = [[0, 1], [1, 1], [0, 0], [1, 0]];
+    $('#gsGroups').innerHTML = `<div class="gsg">${q.map(([a, b]) => { const g = rows.filter(r => (r[ax[0]] >= ax[2]) === !!a && (r[ay[0]] >= ay[2]) === !!b).map(r => oc ? r[oc + '_adj'] : 0).filter(finite), mu = oc && g.length ? g.reduce((p, v) => p + v, 0)/g.length : NaN;
+      return `<div class="gsq"><div class="gico">${miniIcon(ax[0] === 'fibre' ? 'fibre' : ax[0] === 'density' ? 'density' : ax[0], a)}${miniIcon(ay[0] === 'fibre' ? 'fibre' : ay[0] === 'density' ? 'density' : ay[0], b)}</div><h4><i style="background:${divCol(mu, mx)}"></i>${nx[a]} · ${ny[b]}</h4>${oc ? `<div class="v">${f1(mu)}${oc.startsWith('shrink') ? '%' : ''}</div><div class="n">${zh ? '比同尺寸平均' : 'vs same-size avg'} · n = ${g.length}</div>` : `<div class="n">n = ${g.length}</div>`}</div>`; }).join('')}</div>`; }
   $('#gsCap').textContent = '';
 }
 $('#gsCv').addEventListener('mousemove', e => { const r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = [...gsHits].reverse().find(h => Math.abs(x - h.x) <= h.w/2 && Math.abs(y - h.y) <= h.h/2 + 12);
