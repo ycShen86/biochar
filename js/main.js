@@ -1,15 +1,15 @@
-import { ZH, HELP } from './i18n.js?v=20261216144434';
-import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216144434';
-import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216144434';
-import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg, GTYPES, gtype, groupTest } from './stats.js?v=20261216144434';
-import { blockFeatures } from './grain.js?v=20261216144434';
-import { View } from './review.js?v=20261216144434';
-import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip, strip } from './charts.js?v=20261216144434';
-import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216144434';
-import { glossaryHtml, miniIcon } from './glossary.js?v=20261216144434';
-import { draw3d, view3d } from './gs3d.js?v=20261216144434';
-import { ACROSS_MM as ACR } from './geom.js?v=20261216144434';
-import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216144434';
+import { ZH, HELP } from './i18n.js?v=20261216144921';
+import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216144921';
+import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216144921';
+import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg, GTYPES, gtype, groupTest } from './stats.js?v=20261216144921';
+import { blockFeatures } from './grain.js?v=20261216144921';
+import { View } from './review.js?v=20261216144921';
+import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip, strip } from './charts.js?v=20261216144921';
+import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216144921';
+import { glossaryHtml, miniIcon } from './glossary.js?v=20261216144921';
+import { draw3d, view3d } from './gs3d.js?v=20261216144921';
+import { ACROSS_MM as ACR } from './geom.js?v=20261216144921';
+import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216144921';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const qLang = new URLSearchParams(location.search).get('lang'); if (qLang === 'en' || qLang === 'zh') localStorage.setItem('bw-lang', qLang);
@@ -145,7 +145,7 @@ function metricsPanel() {
 }
 
 /* ---------------- grain features (computed in a worker, cached in annotations/grain_features.json) ---------------- */
-const worker = new Worker(new URL('./grain_worker.js?v=20261216144434', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
+const worker = new Worker(new URL('./grain_worker.js?v=20261216144921', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
 worker.onmessage = e => { const p = pending.get(e.data.id); pending.delete(e.data.id); e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data.f); };
 const grainHash = a => JSON.stringify([a.before?.file, a.before?.outline, a.along_mm]);
 let grainBusy = false, grainT = null, grainSaveT = null;
@@ -275,6 +275,8 @@ function renderStats() {
   drawEff($('#cEff'), E, so.value || 'shrink_across'); conclEff(E, so.value || 'shrink_across'); const note = x => t(x);
   $('#tEff').innerHTML = `<table class="data"><tr><th>${lang === 'zh' ? '属性' : 'attribute'}</th><th>${t('Outcome')}</th><th>n1/n0</th><th>g [95% CI]</th><th>Cliff δ</th><th>p</th><th>LOSO</th><th>n80</th></tr>` +
     E.map(e => `<tr class="${e.p < 0.05 ? 'sig' : ''}"><td>${L(ATTRS.find(a => a.key === e.attribute).desc)}</td><td>${L(OUTCOMES.find(o => o[0] === e.outcome)[1])}</td><td>${e.n1}/${e.n0}</td><td>${finite(e.g) ? `${e.g.toFixed(2)} [${e.g_lo.toFixed(2)}, ${e.g_hi.toFixed(2)}]` : 'n/a'}</td><td>${finite(e.delta) ? e.delta.toFixed(2) : '–'}</td><td>${finite(e.p) ? e.p.toFixed(3) : '–'}</td><td>${e.loso_note ? note(e.loso_note) : '–'}</td><td>${finite(e.n80) ? e.n80 : '–'} / ${finite(e.n80_half) ? e.n80_half : '–'}</td></tr>`).join('') + '</table>';
+  if (R.nF < d.length) for (const id of ['#kModel', '#kPred', '#kEff', '#gtHead']) { const e = $(id); e.className = 'concl';
+    e.insertAdjacentHTML('afterbegin', `<small style="color:#b45309;margin:0 0 4px">${lang === 'zh' ? `纹理特征还在计算（${R.nF}/${d.length} 块），下面的结论只基于已算好的木块，算完会自动更新。` : `Grain features are still being computed (${R.nF} of ${d.length} blocks). This uses only those blocks and updates when they are done.`}</small>`); }
   // block table
   const cols = ['label', 'size', 'shrink_across', 'shrink_along', 'shrink_area', 'shear_deg', 'bow_mm', 'cracks', 'crack_mm', 'crack_density', 'density', 'fibre', 'band_tilt', 'band_spread', 'form'];
   $('#tBlocks').innerHTML = `<table class="data"><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>` + d.map(r => `<tr data-lab="${r.label}">${cols.map(c => `<td>${typeof r[c] === 'number' ? (finite(r[c]) ? (+r[c].toFixed(2)) : '–') : r[c]}</td>`).join('')}</tr>`).join('') + '</table>';
