@@ -1,14 +1,15 @@
-import { ZH, HELP } from './i18n.js?v=20261216142424';
-import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216142424';
-import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216142424';
-import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg } from './stats.js?v=20261216142424';
-import { blockFeatures } from './grain.js?v=20261216142424';
-import { View } from './review.js?v=20261216142424';
-import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip } from './charts.js?v=20261216142424';
-import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216142424';
-import { glossaryHtml, miniIcon } from './glossary.js?v=20261216142424';
-import { ACROSS_MM as ACR } from './geom.js?v=20261216142424';
-import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216142424';
+import { ZH, HELP } from './i18n.js?v=20261216143842';
+import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216143842';
+import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216143842';
+import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg, GTYPES, gtype, groupTest } from './stats.js?v=20261216143842';
+import { blockFeatures } from './grain.js?v=20261216143842';
+import { View } from './review.js?v=20261216143842';
+import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip, strip } from './charts.js?v=20261216143842';
+import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216143842';
+import { glossaryHtml, miniIcon } from './glossary.js?v=20261216143842';
+import { draw3d, view3d } from './gs3d.js?v=20261216143842';
+import { ACROSS_MM as ACR } from './geom.js?v=20261216143842';
+import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216143842';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const qLang = new URLSearchParams(location.search).get('lang'); if (qLang === 'en' || qLang === 'zh') localStorage.setItem('bw-lang', qLang);
@@ -144,7 +145,7 @@ function metricsPanel() {
 }
 
 /* ---------------- grain features (computed in a worker, cached in annotations/grain_features.json) ---------------- */
-const worker = new Worker(new URL('./grain_worker.js?v=20261216142424', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
+const worker = new Worker(new URL('./grain_worker.js?v=20261216143842', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
 worker.onmessage = e => { const p = pending.get(e.data.id); pending.delete(e.data.id); e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data.f); };
 const grainHash = a => JSON.stringify([a.before?.file, a.before?.outline, a.along_mm]);
 let grainBusy = false, grainT = null, grainSaveT = null;
@@ -171,6 +172,25 @@ function scheduleStats() { if (tab !== 'stats' && tab !== 'visual') return; clea
 $$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'pred') showPred(); if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
 ['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget', '#sCrackM'].forEach(id => $(id).addEventListener('change', () => { markDirty(); renderStats(); }));
 ['#vCrackM', '#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric', '#gsView', '#gsCol', '#gsPic', '#gsBound'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
+const GSHORT = { sparse: ['sparse', '稀直'], dense: ['dense', '密直'], slanted: ['slanted', '斜纹'], wavy: ['wavy', '波纹'] };
+const GCOL = { sparse: '#257de0', dense: '#f47230', slanted: '#00b894', wavy: '#e0609a' };
+const GT_OUT = [['shrink_across_adj', ['Across-grain shrinkage', '横纹收缩'], ['pp vs same size', '比同尺寸 (百分点)']], ['aniso_adj', ['Across minus along shrinkage', '横纹减顺纹收缩'], ['pp vs same size', '比同尺寸 (百分点)']],
+  ['log_crack_mm_adj', ['Crack length', '裂纹总长'], ['log(1+mm) vs same size', 'log(1+mm)，比同尺寸']], ['cracks_adj', ['Crack count', '裂纹条数'], ['cracks vs same size', '条，比同尺寸']]];
+function drawGrainTypes(R) {
+  const zh = lang === 'zh', host = $('#gtPanels'); host.innerHTML = ''; const d = R.d.filter(r => r.gtype);
+  if (!d.length) { $('#gtHead').textContent = t('waiting_grain'); return; }
+  const ps = R.GT.map(([, g]) => g.p).filter(finite), any = ps.some(p => p < 0.05);
+  $('#gtHead').textContent = any ? (zh ? '有的结果在纹理类型之间有差别（见下方 p < 0.05 的图）' : 'Some results differ between grain types (panels with p < 0.05)') : (zh ? '没有结论：四种纹理类型之间没有统计上明确的差别' : 'No conclusion: no statistically clear difference between the four grain types');
+  const cnt = Object.fromEntries(GTYPES.map(([k]) => [k, d.filter(r => r.gtype === k)]));
+  $('#gtSub').textContent = (zh ? `${d.length} 块实测木块，已扣除尺寸影响。` : `${d.length} measured blocks, size effect removed. `) + GTYPES.map(([k, n]) => `${L(n)} ${cnt[k].length}`).join(' · ') + (zh ? '。p 为同尺寸内置换检验。' : '. p = permutation test within size.');
+  GT_OUT.forEach(([k, n, u], i) => { const card = document.createElement('div'); card.className = 'gtp'; const p = R.GT[i][1].p;
+    card.innerHTML = `<h4>${L(n)}</h4><div class="gtv ${p < 0.05 ? 'sig' : ''}">${!finite(p) ? '–' : p < 0.05 ? (zh ? `有差别 · p = ${p.toFixed(3)}` : `Groups differ · p = ${p.toFixed(3)}`) : (zh ? `没有结论 · p = ${p.toFixed(2)}` : `No conclusion · p = ${p.toFixed(2)}`)}</div><div class="plot"></div>`;
+    host.appendChild(card); });
+  GT_OUT.forEach(([k, n, u], i) => { const card = host.children[i];
+    strip(card.querySelector('.plot'), GTYPES.map(([g, gn]) => ({ name: L(GSHORT[g]), color: GCOL[g], points: cnt[g].map(r => ({ y: r[k], label: r.label })) })), { yLabel: L(u), onClick: p => goto(p.label), fmtv: v => (v > 0 ? '+' : '') + v.toFixed(2) }); });
+  const secs = GTYPES.map(([g, gn]) => { const by = {}; cnt[g].forEach(r => by[r.section] = (by[r.section] || 0) + 1); return `${L(gn)}: ${Object.entries(by).sort().map(([s, c]) => s + '×' + c).join(' ')}`; }).join(' · ');
+  $('#gtNote').textContent = (zh ? '各类型来自哪些切割段：' : 'Cutting sections in each type: ') + secs + (zh ? '。如果一类几乎都来自同一段，差别可能来自那块木板，而不是纹理本身。' : '. If a type comes mostly from one section, a difference may come from that part of the board rather than the grain itself.');
+}
 function compute() {
   const ok = new Set($('#incEdited').checked ? ['reviewed', 'edited'] : ['reviewed']), opt = crackOpt(), labs = [...new Set(S.keys.map(k => k.split('_')[0]))], blocks = [];
   for (const l of labs) { const F = S.ann[l + '_F'], B = S.ann[l + '_B']; if (!F || !B || !ok.has(F.status) || !ok.has(B.status)) continue;
@@ -180,7 +200,9 @@ function compute() {
     if (!faces.F || !faces.B) continue;
     blocks.push({ label: l, size: +l.slice(1), faces, crackRows: cr, crackFaces: cfc, features: gf.length === 2 ? blockFeatures(gf) : null }); }
   const d = blockTable(blocks), withF = d.filter(r => finite(r.density));
-  return { blocks, d, cracks: blocks.flatMap(b => b.crackRows), E: withF.length >= 6 ? allEffects(withF) : [], M: withF.length >= 8 ? models(withF) : null, nF: withF.length };
+  for (const r of d) { r.gtype = gtype(r); r.aniso = r.shrink_across - r.shrink_along; }
+  { const g = {}; for (const r of d) (g[r.size] = g[r.size] || []).push(r.aniso); for (const r of d) r.aniso_adj = r.aniso - g[r.size].reduce((a, b) => a + b, 0)/g[r.size].length; }
+  return { blocks, d, cracks: blocks.flatMap(b => b.crackRows), GT: GT_OUT.map(([k]) => [k, groupTest(withF, k)]), E: withF.length >= 6 ? allEffects(withF) : [], M: withF.length >= 8 ? models(withF) : null, nF: withF.length };
 }
 const goto = (lab, face = 'F') => { $('[data-tab=review]').click(); select(lab + '_' + face); };
 function renderStats() {
@@ -188,6 +210,7 @@ function renderStats() {
   $('#tiles').innerHTML = [[t('Blocks measured'), d.length], [t('Faces reviewed'), `${faces} / ${S.keys.length}`], [t('Caliper factor'), `${S.cf.f.toFixed(3)} <small>n=${S.cf.n}</small>`], [t('Grain features'), `${R.nF} / ${d.length}`]]
     .map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   $('#statsNote').textContent = !d.length ? t('no_blocks') : R.nF < d.length ? t('waiting_grain') : '';
+  drawGrainTypes(R);
   drawShrink($('#cShrink'), $('#lShrink'), d, goto); drawCrack($('#cCrack'), $('#lCrack'), d, goto, false, $('#sCrackM').value || 'crack_mm'); drawDir($('#cDir'), $('#lDir'), d);
   // 4. models
   if (M) {
@@ -282,10 +305,34 @@ const GS_VIEWS = [['density|tilt', ['Top: density × ring band tilt', '俯视：
 const DIV = { neg: [37, 125, 224], mid: [200, 204, 210], pos: [244, 114, 48] };   // diverging: blue – grey – orange
 const divCol = (v, m) => { if (!finite(v)) return '#c8ccd2'; const u = Math.max(-1, Math.min(1, v/(m || 1))), A = u < 0 ? DIV.neg : DIV.pos, w = Math.abs(u); return `rgb(${DIV.mid.map((c, i) => Math.round(c + (A[i] - c)*w)).join(',')})`; };
 let gsHits = [];
+function gsColorLegend(oc, mx) { const zh = lang === 'zh', f1 = v => finite(v) ? (v > 0 ? '+' : '') + v.toFixed(1) : '–';
+  $('#gsLegend').innerHTML = oc ? `<span>${zh ? '比同尺寸平均' : 'vs same-size average'}:</span> ${f1(-mx)} ${[-1, -0.5, 0, 0.5, 1].map(u => `<i style="background:${divCol(u*mx, mx)}"></i>`).join('')} ${f1(mx)}` : ''; }
+let gs3Reset = '3d';
+function drawGrainSpace3d(R, oc, pic, bound) {
+  const zh = lang === 'zh', host = $('#gs3'), rows = R.d.filter(r => finite(r.density) && finite(r.fibre) && finite(r.band_tilt));
+  if (!rows.length) { host.innerHTML = ''; $('#gsCap').textContent = t('waiting_grain'); $('#gsGroups').innerHTML = ''; return; }
+  const W = host.parentElement.clientWidth || 700, H = Math.round(Math.min(640, W*0.82)), vals = oc ? rows.map(r => r[oc + '_adj']).filter(finite) : [], mx = vals.length ? Math.max(...vals.map(Math.abs)) : 1, PX = 1.3;
+  const face = r => { const k = r.label + '_' + ($('#vFace').value || 'F'), along = r.size*25.4, w = Math.round(ACR*PX + 12), h = Math.round((pic === 'after' ? along*0.95 : along)*PX + 12), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = oc ? divCol(r[oc + '_adj'], mx) : '#fff'; x.fillRect(0, 0, w, h);
+    if (pic === 'after') { x.fillStyle = '#fff'; x.fillRect(5, 5, w - 10, h - 10); blocks.drawFace(x, k, 'after', w/2, h/2, PX, { cracks: 'plain', crackWidth: 1.5 }); } else blocks.drawFace(x, k, 'before', w/2, h/2, PX); return c; };
+  const A = k => GS_AX[k], ax = ['density', 'fibre', 'tilt'].map(k => ({ key: A(k)[0], name: L(A(k)[1]), cut: A(k)[2], sqrt: k === 'tilt' }));
+  const f2 = v => finite(v) ? v.toFixed(2) : '–';
+  draw3d(host, rows, { W, H, ax, bound, mm: 0.0032/PX, face, reset: gs3Reset, hide: hideTip, pick: r => { $('[data-tab=review]').click(); select(r.label + '_' + ($('#vFace').value || 'F')); },
+    tip: (e, r) => showTip(e, `<b>${r.label}</b> · ${L(GTYPES.find(g => g[0] === r.gtype)?.[1] || ['', ''])}<br>${zh ? '密度' : 'density'} ${f2(r.density)} · ${zh ? '纤维' : 'fibre'} ${f2(r.fibre)}° · ${zh ? '带倾角' : 'band tilt'} ${f2(r.band_tilt)}°${oc ? `<br>${L(OUTCOMES.find(o => o[0] === oc)[1])}: ${(r[oc + '_adj'] > 0 ? '+' : '') + f2(r[oc + '_adj'])} ${zh ? '（比同尺寸）' : 'vs same size'}` : ''}`) })
+    .then(() => { $('#gsCap').textContent = ''; }).catch(e => { console.error('gs3d', e && e.stack); $('#gsCap').textContent = zh ? '三维视图需要联网加载 three.js，加载失败。' : 'The 3D view needs to load three.js from the internet, and it failed.'; });
+  gs3Reset = null;
+  gsColorLegend(oc, mx);
+  const f1 = v => finite(v) ? (v > 0 ? '+' : '') + v.toFixed(1) : '–';
+  $('#gsGroups').innerHTML = `<div class="gsg">${GTYPES.map(([g, gn]) => { const m = rows.filter(r => r.gtype === g), v = m.map(r => oc ? r[oc + '_adj'] : 0).filter(finite), mu = oc && v.length ? v.reduce((p, x) => p + x, 0)/v.length : NaN;
+    return `<div class="gsq"><h4><i style="background:${divCol(mu, mx)}"></i>${L(gn)}</h4>${oc ? `<div class="v">${f1(mu)}${oc.startsWith('shrink') ? '%' : ''}</div><div class="n">${zh ? '比同尺寸平均' : 'vs same-size avg'} · n = ${m.length}</div>` : `<div class="n">n = ${m.length}</div>`}<div class="n">${m.map(r => r.label).join(' ')}</div></div>`; }).join('')}</div>`;
+}
+document.querySelectorAll('[data-v3]').forEach(b => b.onclick = () => view3d(b.dataset.v3));
 function drawGrainSpace() {
   const R = getR(), zh = lang === 'zh', vv = $('#gsView'), vc = $('#gsCol');
-  if (!vv.options.length) { GS_VIEWS.forEach(([k, n]) => vv.add(new Option(L(n), k))); vv.value = vv.dataset.keep || 'density|tilt'; }
+  if (!vv.options.length) { [['3d', ['3D: all three (drag to rotate)', '三维：三个一起看（可拖动旋转）']], ...GS_VIEWS].forEach(([k, n]) => vv.add(new Option(L(n), k))); vv.value = vv.dataset.keep || '3d'; }
   if (!vc.options.length) { vc.add(new Option(zh ? '不着色（只看纹理）' : 'nothing (grain only)', '')); OUTCOMES.forEach(([k, lab]) => vc.add(new Option(L(lab) + (zh ? '（扣除尺寸）' : ' (size-adjusted)'), k))); vc.value = vc.dataset.keep || ''; }
+  const is3 = vv.value === '3d'; $('#gsCv').hidden = is3; $('#gs3').hidden = !is3; $('#gs3Bar').hidden = !is3;
+  if (is3) return drawGrainSpace3d(R, vc.value, $('#gsPic').value, $('#gsBound').checked);
   const [ax, ay] = vv.value.split('|').map(k => GS_AX[k]), oc = vc.value, pic = $('#gsPic').value, bound = $('#gsBound').checked;
   const rows = R.d.filter(r => finite(r[ax[0]]) && finite(r[ay[0]])), cv = $('#gsCv'), W = cv.parentElement.clientWidth || 700, H = Math.round(Math.min(620, W*0.8)), cx = fitCanvas(cv, W, H); gsHits = [];
   if (!rows.length) { $('#gsCap').textContent = t('waiting_grain'); $('#gsGroups').innerHTML = ''; return; }
@@ -384,7 +431,9 @@ window.biocharPrediction = async () => {
   return { data, model, url: p => map.get(p) || '' };
 };
 let predLoaded = false;
-function showPred(force) { if (!predLoaded || force) { $('#predFrame').src = 'prediction/index.html?' + Date.now(); predLoaded = true; } }
+function showPred(force) { if (!predLoaded || force) { $('#predFrame').src = 'prediction/index.html?' + Date.now(); predLoaded = true; return; }
+  // the frame was hidden (0×0) while another tab was open: re-fit once it has its size again
+  const fr = $('#predFrame'); requestAnimationFrame(() => requestAnimationFrame(() => { try { fr.contentWindow.biocharRefit?.(); } catch (e) {} })); setTimeout(() => { try { fr.contentWindow.biocharRefit?.(); } catch (e) {} }, 300); }
 $('#bStatsSave').onclick = async () => { if (!R) return; const files = [['web_blocks.csv', toCSV(R.d)], ['web_cracks.csv', toCSV(R.cracks)], ['web_effects.csv', toCSV(R.E)], ['web_models.json', JSON.stringify(R.M ? Object.fromEntries(Object.entries(R.M).map(([k, m]) => [k, { feats: m.feats, logo_mae: m.logo_mae, baseline_mae: m.baseline_mae, model: m.model }])) : {}, null, 1)]];
   for (const [n, txt] of files) await S.src.write('analysis/results/' + n, txt); toast(t('Saved stats')); };
 $('#glossBody').hidden = localStorage.getItem('bw-gloss') === 'hidden';

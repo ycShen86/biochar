@@ -1,4 +1,6 @@
 export const ZH = {
+  'Drag to rotate, scroll to zoom': '拖动旋转，滚轮缩放', 'Top': '俯视', 'Front': '正视', 'Side': '侧视',
+  'Grain types': '纹理类型',
   'Data loaded': '数据载入于', 'blocks': '块', 'Reloading…': '正在刷新…', 'Web page version (last update)': '网页版本（最后更新时间）',
   'Prediction': '预测', 'pred_open': '先打开 Biochar_train 文件夹。', 'pred_missing': '文件夹里没有 site/blocks.json 和 site/model.json。运行 python3 analysis/build_all.py 生成它们。',
   'Reload data': '刷新数据', 'Data reloaded': '数据已刷新',

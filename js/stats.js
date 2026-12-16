@@ -22,7 +22,7 @@ export function blockTable(blocks) {
     const m = [b.faces.F, b.faces.B], sa = mean(m.map(x => x.across_shrink))*100, sl = mean(m.map(x => x.along_shrink))*100;
     const n = b.crackFaces.reduce((t, f) => t + f.cracks_merged, 0), L = b.crackFaces.reduce((t, f) => t + f.crack_total_mm, 0), A = b.crackFaces.reduce((t, f) => t + f.after_area_cm2, 0), C = b.crackRows;
     const f = b.features || {};
-    return { label: b.label, section: b.label[0], size: b.size, density: f.coarse_per_cm, fibre: f.tilt_abs, band_tilt: f.band_tilt, band_spread: f.band_spread,
+    return { label: b.label, section: b.label[0], size: b.size, density: f.coarse_per_cm, fibre: f.tilt_abs, waviness: f.waviness_deg, band_tilt: f.band_tilt, band_spread: f.band_spread,
       coarse_per_cm: f.coarse_per_cm, fine_per_cm: f.fine_per_cm, waviness_deg: f.waviness_deg, tilt_abs: f.tilt_abs, figure_contrast: f.figure_contrast, coherence: f.coherence,
       shrink_across: sa, shrink_along: sl, shrink_area: 100*(1 - (1 - sa/100)*(1 - sl/100)), shear_deg: mean(m.map(x => x.shear_deg)), bow_mm: mean(m.map(x => x.bow_mm)),
       cracks: n, crack_mm: L, log_crack_mm: Math.log1p(L), crack_density: L/A,
@@ -125,3 +125,19 @@ function betacf(a, b, x) { let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d =
 function ibeta(x, a, b) { if (x <= 0) return 0; if (x >= 1) return 1; const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a*Math.log(x) + b*Math.log(1 - x)); return x < (a + 1)/(a + b + 2) ? bt*betacf(a, b, x)/a : 1 - bt*betacf(b, a, 1 - x)/b; }
 export function tCdf(t, df) { const x = df/(df + t*t), p = 0.5*ibeta(x, df/2, 0.5); return t > 0 ? 1 - p : p; }
 function tQ(df) { let lo = 0, hi = 50; for (let i = 0; i < 80; i++) { const m = (lo + hi)/2; if (tCdf(m, df) < 0.975) lo = m; else hi = m; } return (lo + hi)/2; }
+
+// ---- grain types (port of analysis/grain_types.py classes) and a k-group permutation test within size ----
+export const GTYPES = [['sparse', ['sparse straight', '稀·直纹']], ['dense', ['dense straight', '密·直纹']], ['slanted', ['slanted', '斜纹']], ['wavy', ['wavy', '波纹']]];
+export const gtype = r => !finite(r.fibre) ? '' : r.fibre >= 4 ? 'slanted' : r.waviness >= 3.5 ? 'wavy' : r.density >= 2.35 ? 'dense' : 'sparse';
+// statistic: between-group sum of squares of the (already size-adjusted) values; labels shuffled within each size
+export function groupTest(rows, y, P = 5000, seed = 11) {
+  const s = rows.filter(r => r.gtype && finite(r[y])), R = rng(seed); if (s.length < 6) return { p: NaN, n: s.length };
+  const v = s.map(r => r[y]), lab = s.map(r => r.gtype), sizes = s.map(r => r.size), uniq = [...new Set(sizes)], m = mean(v);
+  const stat = L => { const g = {}; L.forEach((l, i) => { (g[l] = g[l] || []).push(v[i]); }); return Object.values(g).reduce((t, a) => t + a.length*(mean(a) - m)**2, 0); };
+  const s0 = stat(lab), idx = uniq.map(z => sizes.map((x, i) => x === z ? i : -1).filter(i => i >= 0)); let hits = 0;
+  for (let p = 0; p < P; p++) { const L = lab.slice();
+    for (const I of idx) { const vals = I.map(i => L[i]); for (let k = vals.length - 1; k > 0; k--) { const j = Math.floor(R()*(k + 1)); [vals[k], vals[j]] = [vals[j], vals[k]]; } I.forEach((i, k) => L[i] = vals[k]); }
+    if (stat(L) >= s0 - 1e-12) hits++; }
+  const groups = {}; s.forEach(r => (groups[r.gtype] = groups[r.gtype] || []).push(r));
+  return { p: (hits + 1)/(P + 1), n: s.length, groups };
+}

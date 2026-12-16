@@ -1,5 +1,5 @@
 // Small SVG charts with hover tooltips. Colours follow the validated default palette (slots 1-3).
-import { linreg, finite } from './stats.js?v=20261216142424';
+import { linreg, finite } from './stats.js?v=20261216143842';
 export const COL = ['#257de0', '#f47230', '#00b894'];
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
@@ -94,3 +94,16 @@ export function hbars(host, rows, { xLabel, labelW = 150, lo = 0, hi = 1, fmtv =
     b.addEventListener('mousemove', e => showTip(e, r.tip)); b.addEventListener('mouseleave', hideTip); });
 }
 export function legend(items) { return '<div class="legend">' + items.map((it, i) => `<span><i style="background:${it.color || COL[i]}"></i>${it.name}</span>`).join('') + '</div>'; }
+// dots per group (labelled on hover) + a bar at the group mean; used for the grain-type comparison
+export function strip(host, groups, { yLabel, onClick, fmtv = v => v.toFixed(2), H = 260 }) {
+  const all = groups.flatMap(g => g.points.map(p => p.y)).filter(finite); if (!all.length) { host.innerHTML = '<p class="mut">—</p>'; return; }
+  const pad = (Math.max(...all) - Math.min(...all))*0.1 || 1, yLo = Math.min(0, Math.min(...all) - pad), yHi = Math.max(0, Math.max(...all) + pad);
+  const n = groups.length, f = frame(host, { xLo: -0.5, xHi: n - 0.5, yLo, yHi, yLabel, H, xTicks: groups.map((_, i) => i), xFmt: i => groups[i].name, left: 50 }), { svg, X, Y } = f;
+  el('line', { x1: X(-0.5), x2: X(n - 0.5), y1: Y(0), y2: Y(0), class: 'zero' }, svg);
+  groups.forEach((g, i) => { const pts = g.points.filter(p => finite(p.y)); if (!pts.length) return;
+    const mu = pts.reduce((a, p) => a + p.y, 0)/pts.length, w = Math.min(46, (X(1) - X(0))*0.42);
+    el('line', { x1: X(i) - w/2, x2: X(i) + w/2, y1: Y(mu), y2: Y(mu), stroke: g.color, 'stroke-width': 3, 'stroke-linecap': 'round' }, svg);
+    pts.forEach((p, k) => { const jx = ((k*0.618) % 1 - 0.5)*w*0.9, c = el('circle', { cx: X(i) + jx, cy: Y(p.y), r: 4.5, fill: g.color, stroke: '#fff', 'stroke-width': 1.5, class: 'pt' }, svg);
+      c.addEventListener('mousemove', e => showTip(e, `<b>${p.label}</b> · ${g.name}<br>${fmtv(p.y)}`)); c.addEventListener('mouseleave', hideTip); if (onClick) c.addEventListener('click', () => { hideTip(); onClick(p); }); });
+    txt(svg, X(i), Y(yHi) + 12, `n = ${pts.length}`, { 'text-anchor': 'middle', class: 'mut' }); });
+}
