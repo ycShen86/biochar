@@ -1,15 +1,15 @@
-import { ZH, HELP } from './i18n.js?v=20261216144921';
-import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216144921';
-import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216144921';
-import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg, GTYPES, gtype, groupTest } from './stats.js?v=20261216144921';
-import { blockFeatures } from './grain.js?v=20261216144921';
-import { View } from './review.js?v=20261216144921';
-import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip, strip } from './charts.js?v=20261216144921';
-import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216144921';
-import { glossaryHtml, miniIcon } from './glossary.js?v=20261216144921';
-import { draw3d, view3d } from './gs3d.js?v=20261216144921';
-import { ACROSS_MM as ACR } from './geom.js?v=20261216144921';
-import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216144921';
+import { ZH, HELP } from './i18n.js?v=20261216145734';
+import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216145734';
+import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216145734';
+import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg, GTYPES, gtype, groupTest } from './stats.js?v=20261216145734';
+import { blockFeatures } from './grain.js?v=20261216145734';
+import { View } from './review.js?v=20261216145734';
+import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip, strip } from './charts.js?v=20261216145734';
+import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216145734';
+import { glossaryHtml, miniIcon, TERMS, STAT_TERMS, pic } from './glossary.js?v=20261216145734';
+import { draw3d, view3d } from './gs3d.js?v=20261216145734';
+import { ACROSS_MM as ACR } from './geom.js?v=20261216145734';
+import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216145734';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const qLang = new URLSearchParams(location.search).get('lang'); if (qLang === 'en' || qLang === 'zh') localStorage.setItem('bw-lang', qLang);
@@ -145,7 +145,7 @@ function metricsPanel() {
 }
 
 /* ---------------- grain features (computed in a worker, cached in annotations/grain_features.json) ---------------- */
-const worker = new Worker(new URL('./grain_worker.js?v=20261216144921', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
+const worker = new Worker(new URL('./grain_worker.js?v=20261216145734', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
 worker.onmessage = e => { const p = pending.get(e.data.id); pending.delete(e.data.id); e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data.f); };
 const grainHash = a => JSON.stringify([a.before?.file, a.before?.outline, a.along_mm]);
 let grainBusy = false, grainT = null, grainSaveT = null;
@@ -169,11 +169,12 @@ function markDirty() { statsDirty = visDirty = rDirty = true; }
 const getR = () => { if (rDirty || !R) { R = compute(); rDirty = false; } return R; };
 const crackOpt = () => ({ gap: +$('#cGap').value || CRACK_DEFAULTS.gap, angle: +$('#cAng').value || CRACK_DEFAULTS.angle, touch: +$('#cTouch').value || CRACK_DEFAULTS.touch });
 function scheduleStats() { if (tab !== 'stats' && tab !== 'visual') return; clearTimeout(statsT); statsT = setTimeout(() => tab === 'stats' ? renderStats() : renderVisual(), 700); }
-$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'pred') showPred(); if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
+$$('nav [data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('nav [data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'pred') showPred(); if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
 ['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget', '#sCrackM'].forEach(id => $(id).addEventListener('change', () => { markDirty(); renderStats(); }));
 ['#vCrackM', '#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric', '#gsView', '#gsCol', '#gsPic', '#gsBound'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
 const GSHORT = { sparse: ['sparse', '稀直'], dense: ['dense', '密直'], slanted: ['slanted', '斜纹'], wavy: ['wavy', '波纹'] };
 const GCOL = { sparse: '#257de0', dense: '#f47230', slanted: '#00b894', wavy: '#e0609a' };
+const GT_TERMS = { shrink_across_adj: 'shrink_across', aniso_adj: 'shrink_across,shrink_along', log_crack_mm_adj: 'cracks', cracks_adj: 'cracks' };
 const GT_OUT = [['shrink_across_adj', ['Across-grain shrinkage', '横纹收缩'], ['pp vs same size', '比同尺寸 (百分点)']], ['aniso_adj', ['Across minus along shrinkage', '横纹减顺纹收缩'], ['pp vs same size', '比同尺寸 (百分点)']],
   ['log_crack_mm_adj', ['Crack length', '裂纹总长'], ['log(1+mm) vs same size', 'log(1+mm)，比同尺寸']], ['cracks_adj', ['Crack count', '裂纹条数'], ['cracks vs same size', '条，比同尺寸']]];
 function drawGrainTypes(R) {
@@ -184,7 +185,7 @@ function drawGrainTypes(R) {
   const cnt = Object.fromEntries(GTYPES.map(([k]) => [k, d.filter(r => r.gtype === k)]));
   $('#gtSub').textContent = (zh ? `${d.length} 块实测木块，已扣除尺寸影响。` : `${d.length} measured blocks, size effect removed. `) + GTYPES.map(([k, n]) => `${L(n)} ${cnt[k].length}`).join(' · ') + (zh ? '。p 为同尺寸内置换检验。' : '. p = permutation test within size.');
   GT_OUT.forEach(([k, n, u], i) => { const card = document.createElement('div'); card.className = 'gtp'; const p = R.GT[i][1].p;
-    card.innerHTML = `<h4>${L(n)}</h4><div class="gtv ${p < 0.05 ? 'sig' : ''}">${!finite(p) ? '–' : p < 0.05 ? (zh ? `有差别 · p = ${p.toFixed(3)}` : `Groups differ · p = ${p.toFixed(3)}`) : (zh ? `没有结论 · p = ${p.toFixed(2)}` : `No conclusion · p = ${p.toFixed(2)}`)}</div><div class="plot"></div>`;
+    card.innerHTML = `<h4 data-terms="${GT_TERMS[k]}">${L(n)}</h4><div class="gtv ${p < 0.05 ? 'sig' : ''}">${!finite(p) ? '–' : p < 0.05 ? (zh ? `有差别 · p = ${p.toFixed(3)}` : `Groups differ · p = ${p.toFixed(3)}`) : (zh ? `没有结论 · p = ${p.toFixed(2)}` : `No conclusion · p = ${p.toFixed(2)}`)}</div><div class="plot"></div>`;
     host.appendChild(card); });
   GT_OUT.forEach(([k, n, u], i) => { const card = host.children[i];
     strip(card.querySelector('.plot'), GTYPES.map(([g, gn]) => ({ name: L(GSHORT[g]), color: GCOL[g], points: cnt[g].map(r => ({ y: r[k], label: r.label })) })), { yLabel: L(u), onClick: p => goto(p.label), fmtv: v => (v > 0 ? '+' : '') + v.toFixed(2) }); });
@@ -506,3 +507,19 @@ function applyLang() {
 }
 $('#bLang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('bw-lang', lang); applyLang(); try { $('#predFrame').contentWindow?.setLang?.(lang); } catch (e) {} };
 applyLang();
+
+/* ---------- chart titles in Statistics: hover shows the picture of the term, click jumps to it in the glossary ---------- */
+const termInfo = k => { const T = TERMS.find(x => x[0] === k); if (T) return { name: L(T[1]), pic: pic(k), def: L(T[2]) };
+  const i = +k.replace('stat', ''), S2 = STAT_TERMS[i]; return S2 ? { name: L(S2[0]), pic: '', def: L(S2[1]) } : null; };
+const termKeys = el => el.dataset.terms.split(',').filter(k => termInfo(k));
+document.addEventListener('mouseover', e => { const el = e.target.closest?.('#stats [data-terms]'); if (!el) return;
+  const ks = termKeys(el); if (!ks.length) return;
+  showTip(e, `<div class="ttip">${ks.map(k => { const x = termInfo(k); return `<div class="tt">${x.pic}<b>${x.name}</b><span>${x.def}</span></div>`; }).join('')}</div><div class="tthint">${lang === 'zh' ? '点击查看图例说明' : 'Click to see it in “What the terms mean”'}</div>`); });
+document.addEventListener('mousemove', e => { const el = e.target.closest?.('#stats [data-terms]'); if (el) { const t = document.querySelector('.tip'); if (t && t.style.display === 'block') { const r = t.getBoundingClientRect(); let x = e.clientX + 14, y = e.clientY + 14; if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = Math.max(8, e.clientY - r.height - 14); t.style.left = x + 'px'; t.style.top = y + 'px'; } } });
+document.addEventListener('mouseout', e => { const el = e.target.closest?.('#stats [data-terms]'); if (el && !el.contains(e.relatedTarget)) hideTip(); });
+document.addEventListener('click', e => { const el = e.target.closest?.('#stats [data-terms]'); if (!el || e.target.closest('select,button')) return; hideTip();
+  const ks = termKeys(el); if (!ks.length) return; const g = $('#glossBody');
+  if (g.hidden) { g.hidden = false; localStorage.setItem('bw-gloss', 'shown'); $('#bGloss').textContent = t('Hide'); }
+  const cards = ks.map(k => g.querySelector(`.gterm[data-term="${k}"]`)).filter(Boolean); if (!cards.length) return;
+  cards[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $$('.gterm.hit').forEach(c => c.classList.remove('hit')); cards.forEach(c => { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }); });

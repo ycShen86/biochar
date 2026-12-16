@@ -1,10 +1,10 @@
 // Blocks tab: a section × size matrix of every block, drawn at true scale (mm) from the current annotations.
 // Before faces are rectified to the nominal rectangle; after faces are rotated so the grain runs vertically and
 // clipped to the after outline. Textures are cut from the photos in the browser and cached until the annotation changes.
-import { centroid, beforeScale, faceMetrics, ACROSS_MM, MMPX_FIXED } from './geom.js?v=20261216144921';
-import { homography } from './grain.js?v=20261216144921';
-import { faceCracks } from './cracks.js?v=20261216144921';
-import { showTip, hideTip } from './charts.js?v=20261216144921';
+import { centroid, beforeScale, faceMetrics, ACROSS_MM, MMPX_FIXED } from './geom.js?v=20261216145734';
+import { homography } from './grain.js?v=20261216145734';
+import { faceCracks } from './cracks.js?v=20261216145734';
+import { showTip, hideTip } from './charts.js?v=20261216145734';
 
 const PXMM = 4, GAP_MM = 8;
 export const DIRCOL = ['#3d9bff', '#ff8a3d', '#22d3a8'];   // along / across / oblique, lightened for the dark char

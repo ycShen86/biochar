@@ -105,3 +105,8 @@ table.tt{border-collapse:collapse;font-variant-numeric:tabular-nums;margin:4px 0
 #gs3{border-radius:10px;background:linear-gradient(#fbfcfd,#f1f3f6);overflow:hidden}#gs3 canvas{cursor:grab}
 .concl{font-size:14.5px;line-height:1.45;margin:4px 0 8px;padding:8px 11px;border-radius:8px;background:#f4f6f8;border-left:3px solid #9aa5b1}
 .concl.yes{background:#eef6ff;border-left-color:#257de0}.concl.no{background:#f6f6f4;border-left-color:#b9b4a8;color:#5c5a55}.concl b{font-weight:650}.concl small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+#stats [data-terms]{cursor:help;text-decoration:underline dotted #9aa5b1;text-underline-offset:4px;text-decoration-thickness:1.5px}
+#stats [data-terms]:hover{text-decoration-color:#257de0;color:#1a5fb4}
+.tip:has(.ttip){max-width:600px}.ttip{display:flex;gap:10px;flex-wrap:wrap;max-width:560px}.ttip .tt{width:170px;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.35}.ttip .tt svg{width:150px;height:auto;background:#fafafa;border-radius:6px}
+.ttip .tt span{color:#555}.tthint{margin-top:6px;font-size:11.5px;color:#257de0}
+@keyframes gthit{0%,60%{box-shadow:0 0 0 3px #257de0;background:#eef6ff}100%{box-shadow:0 0 0 0 transparent}}.gterm.hit{animation:gthit 2.2s ease-out}

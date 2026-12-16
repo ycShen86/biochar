@@ -1,6 +1,6 @@
 // Picture glossary: what each statistics term means on a block, before and after charring.
 // Small hand-drawn SVG schematics (not data). Crack-direction colours match the charts (blue along, orange across, aqua oblique).
-import { COL } from './charts.js?v=20261216144921';
+import { COL } from './charts.js?v=20261216145734';
 const WOOD = '#ead9bd', WOODL = '#c9ab7c', CHAR = '#4a4340', INK = '#191919', MUT = '#8a8f96', CRK = '#ffd43b', HI = '#c2410c';
 const svg = (inner, w = 150, h = 120) => `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-hidden="true">${inner}</svg>`;
 const defs = `<defs><marker id="ga" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${INK}"/></marker></defs>`;
@@ -56,7 +56,7 @@ export const STAT_TERMS = [
 export function glossaryHtml(lang) {
   const L = p => p[lang === 'zh' ? 1 : 0], hd = lang === 'zh' ? ['在木块上', '炭化过程中'] : ['On the block', 'During charring'];
   return `<div class="gl">${TERMS.map(([k, n, on, ch]) => `<div class="gterm" data-term="${k}">${PICS[k]()}<h4>${L(n)}</h4><p><b>${hd[0]}:</b> ${L(on)}</p><p><b>${hd[1]}:</b> ${L(ch)}</p></div>`).join('')}</div>` +
-    `<div class="gl stat">${STAT_TERMS.map(([n, d]) => `<div class="gterm"><h4>${L(n)}</h4><p>${L(d)}</p></div>`).join('')}</div>`;
+    `<div class="gl stat">${STAT_TERMS.map(([n, d], i) => `<div class="gterm" data-term="stat${i}"><h4>${L(n)}</h4><p>${L(d)}</p></div>`).join('')}</div>`;
 }
 export const pic = k => PICS[k]?.() || '';
 // tiny icons for the two states of each grain attribute (Grain space group cards)

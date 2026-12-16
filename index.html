@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Biochar review & stats</title>
-<link rel="stylesheet" href="css/app.css?v=20261216144921">
+<link rel="stylesheet" href="css/app.css?v=20261216145734">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%222%22 y=%223%22 width=%2212%22 height=%2210%22 rx=%222%22 fill=%22%23333%22/%3E%3C/svg%3E">
 </head>
 <body>
@@ -73,13 +73,13 @@
     <p id="statsNote" class="mut"></p>
     <p class="mut small" data-i>click a dot to open that block in the review tab</p>
     <div class="grid">
-      <section class="card wide"><h2 data-i>Grain types</h2><div class="concl" id="gtHead"></div><p class="cap" id="gtSub"></p><div id="gtLegend" class="gtl"></div><div id="gtPanels" class="gtg"></div><p class="cap" id="gtNote"></p></section>
-      <section class="card"><h2 data-i>Size vs shrinkage</h2><div class="concl" id="kShrink"></div><div id="cShrink" class="plot"></div><div id="lShrink"></div></section>
-      <section class="card"><h2><span data-i>Size vs cracks</span> <select id="sCrackM"><option value="crack_mm" data-i>Total crack length (mm)</option><option value="cracks" data-i>Cracks per block</option></select></h2><div class="concl" id="kCrack"></div><div id="cCrack" class="plot"></div><div id="lCrack"></div></section>
-      <section class="card"><h2 data-i>Crack direction by size</h2><div class="concl" id="kDir"></div><div id="cDir" class="plot"></div><div id="lDir"></div></section>
-      <section class="card"><h2 data-i>Model error (leave one section out)</h2><div class="concl" id="kModel"></div><div id="cModel" class="plot"></div><button class="tog" data-for="#tModel"></button><div id="tModel" hidden></div></section>
-      <section class="card"><h2><span data-i>Predicted vs measured</span> <select id="selTarget"></select></h2><div class="concl" id="kPred"></div><div id="cPred" class="plot"></div></section>
-      <section class="card"><h2><span data-i>Grain effects (size-adjusted)</span> <select id="selOutcome"></select></h2><div class="concl" id="kEff"></div><div id="cEff" class="plot"></div><button class="tog" data-for="#tEff"></button><div id="tEff" hidden></div></section>
+      <section class="card wide"><h2 data-i data-terms="ring_density,fibre">Grain types</h2><div class="concl" id="gtHead"></div><p class="cap" id="gtSub"></p><div id="gtLegend" class="gtl"></div><div id="gtPanels" class="gtg"></div><p class="cap" id="gtNote"></p></section>
+      <section class="card"><h2 data-i data-terms="size,shrink_across,shrink_along">Size vs shrinkage</h2><div class="concl" id="kShrink"></div><div id="cShrink" class="plot"></div><div id="lShrink"></div></section>
+      <section class="card"><h2><span data-i data-terms="size,cracks">Size vs cracks</span> <select id="sCrackM"><option value="crack_mm" data-i>Total crack length (mm)</option><option value="cracks" data-i>Cracks per block</option></select></h2><div class="concl" id="kCrack"></div><div id="cCrack" class="plot"></div><div id="lCrack"></div></section>
+      <section class="card"><h2 data-i data-terms="direction">Crack direction by size</h2><div class="concl" id="kDir"></div><div id="cDir" class="plot"></div><div id="lDir"></div></section>
+      <section class="card"><h2 data-i data-terms="stat2">Model error (leave one section out)</h2><div class="concl" id="kModel"></div><div id="cModel" class="plot"></div><button class="tog" data-for="#tModel"></button><div id="tModel" hidden></div></section>
+      <section class="card"><h2><span data-i data-terms="stat2">Predicted vs measured</span> <select id="selTarget"></select></h2><div class="concl" id="kPred"></div><div id="cPred" class="plot"></div></section>
+      <section class="card"><h2><span data-i data-terms="ring_density,fibre,band_tilt,band_curve,stat0,stat1">Grain effects (size-adjusted)</span> <select id="selOutcome"></select></h2><div class="concl" id="kEff"></div><div id="cEff" class="plot"></div><button class="tog" data-for="#tEff"></button><div id="tEff" hidden></div></section>
       <section class="card wide"><h2 data-i>Block table</h2><button class="tog" data-for="#tBlocks"></button><div id="tBlocks" hidden></div></section>
     </div>
   </div>
@@ -122,6 +122,6 @@
 </div>
 <div id="toast"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/main.js?v=20261216144921"></script>
+<script type="module" src="js/main.js?v=20261216145734"></script>
 </body>
 </html>
