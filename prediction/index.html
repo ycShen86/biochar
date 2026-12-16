@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biochar blocks 3D</title>
+<style>
+  :root { color-scheme: light; --bg:#f4f2ee; --panel:rgba(255,255,255,.93); --ink:#26231f; --mute:#6f685f; --line:#dcd6cd; --acc:#2f6fdb; --warn:#b45309; --ok:#0a7d32; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 -apple-system, "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif; overflow:hidden; }
+  #c { position:fixed; inset:0; display:block; }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:12px; backdrop-filter: blur(6px); box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  #ctrl { top:14px; left:14px; padding:14px 16px; width:min(380px, calc(100vw - 28px)); box-sizing:border-box; max-height:calc(100vh - 28px); overflow:auto; }
+  h1 { font-size:17px; margin:0 0 4px; }
+  .sub { color:var(--mute); font-size:12.5px; margin:0 0 12px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; margin-bottom:10px; }
+  .seg button { flex:1; border:0; background:transparent; color:var(--ink); padding:7px 2px; font:inherit; font-size:12.5px; cursor:pointer; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button.on { background:var(--acc); color:#fff; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  .btn { border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  .btn:hover { border-color:var(--acc); }
+  .btn.on { border-color:var(--acc); color:var(--acc); }
+  .btn.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .hint { color:var(--mute); font-size:12px; margin-top:10px; }
+  .sortrow { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--mute); }
+  .sortrow select { flex:1; font:inherit; font-size:13px; padding:5px 6px; border-radius:7px; border:1px solid var(--line); background:transparent; color:var(--ink); }
+  .sortrow select option { color:#26231f; }
+  #photoBtn { width:100%; margin-top:10px; padding:9px; }
+  #legend { margin-top:8px; font-size:12px; color:var(--mute); display:none; }
+  #legend i { display:inline-block; width:18px; height:0; border-top:3px solid #18a957; vertical-align:middle; margin-right:5px; }
+  #lang { position:fixed; top:14px; right:14px; padding:6px 10px; }
+  #info { right:14px; bottom:14px; width:min(350px, calc(100vw - 28px)); padding:14px 16px; display:none; max-height:calc(100vh - 90px); overflow:auto; box-sizing:border-box; }
+  #info h2 { font-size:16px; margin:0 0 2px; }
+  .k { color:var(--mute); font-size:12.5px; }
+  table.t { width:100%; border-collapse:collapse; margin-top:8px; font-size:12.5px; }
+  table.t th { text-align:right; font-weight:500; color:var(--mute); padding:2px 0 4px; }
+  table.t th:first-child { text-align:left; }
+  table.t td { padding:3px 0; border-bottom:1px solid var(--line); }
+  table.t td:not(:first-child) { text-align:right; font-variant-numeric: tabular-nums; padding-left:8px; white-space:nowrap; }
+  .thumbs { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  .thumbs figure { margin:0; text-align:center; font-size:11px; color:var(--mute); }
+  .thumbs img { width:100%; height:60px; object-fit:contain; background:rgba(127,127,127,.08); border-radius:4px; }
+  .x { position:absolute; top:8px; right:10px; border:0; background:none; color:var(--mute); font-size:18px; cursor:pointer; }
+  .note { color:var(--mute); font-size:11.5px; margin-top:8px; }
+  .warn { color:var(--warn); font-size:12px; margin-top:8px; }
+  .risk { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11.5px; font-weight:600; border:1px solid currentColor; }
+  .go { width:100%; margin-top:8px; padding:8px; }
+  #tl { left:50%; transform:translateX(-50%); bottom:14px; width:min(780px, calc(100vw - 28px)); padding:12px 16px; display:none; box-sizing:border-box; }
+  .tlhead { font-weight:600; margin-bottom:8px; }
+  .tlrow { display:flex; align-items:center; gap:10px; }
+  .tlrow input { flex:1; accent-color:var(--acc); min-width:60px; }
+  .tlend { color:var(--mute); font-size:12px; }
+  #tlPct { min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+  #tlVals { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px 16px; margin-top:10px; font-size:12.5px; }
+  #tlVals div { display:flex; justify-content:space-between; border-bottom:1px solid var(--line); padding:2px 0; }
+  #tlVals span:last-child { font-variant-numeric:tabular-nums; font-weight:600; }
+  body.focus #ctrl, body.focus #info { display:none !important; }
+  /* photo tool */
+  #ph { inset:14px; display:none; padding:16px; box-sizing:border-box; flex-direction:column; gap:10px; z-index:5; }
+  #ph.open { display:flex; }
+  #ph h2 { margin:0; font-size:17px; }
+  #phBody { flex:1; display:flex; gap:16px; min-height:0; }
+  #phStage { flex:1; position:relative; background:rgba(127,127,127,.08); border-radius:10px; overflow:hidden; display:grid; place-items:center; min-height:200px; }
+  #phStage canvas { max-width:100%; max-height:100%; touch-action:none; cursor:crosshair; }
+  #phDrop { color:var(--mute); text-align:center; padding:20px; }
+  #phSide { width:280px; display:flex; flex-direction:column; gap:10px; overflow:auto; }
+  #phSide label { font-size:13px; display:flex; flex-direction:column; gap:4px; }
+  #phSide input[type=number], #phSide select { font:inherit; padding:6px 8px; border-radius:7px; border:1px solid var(--line); background:transparent; color:var(--ink); }
+  #phSide ol { margin:0; padding-left:18px; color:var(--mute); font-size:12.5px; }
+  #phPrev { width:100%; border-radius:6px; background:rgba(127,127,127,.08); display:none; }
+  #phMsg { font-size:12.5px; color:var(--mute); min-height:1em; }
+  @media (max-width:700px) { #phBody { flex-direction:column; } #phSide { width:auto; } #ctrl { padding:10px 12px; } .sub, .hint { display:none; } #tlVals { grid-template-columns:1fr 1fr; } }
+  #load { position:fixed; inset:0; display:grid; place-items:center; color:var(--mute); pointer-events:none; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">Loading…</div>
+<div id="ctrl" class="panel">
+  <h1 data-t="title"></h1>
+  <p class="sub" data-t="sub"></p>
+  <div class="seg" id="mode">
+    <button data-m="before" data-t="before"></button>
+    <button data-m="after" data-t="after"></button>
+    <button data-m="overlay" data-t="overlay"></button>
+    <button data-m="side" data-t="side"></button>
+    <button data-m="predict" data-t="predict"></button>
+  </div>
+  <div class="row">
+    <button class="btn" id="flip" data-t="flip"></button>
+    <button class="btn" id="vTop" data-t="vtop"></button>
+    <button class="btn" id="v34" data-t="v34"></button>
+    <button class="btn" id="vLow" data-t="vlow"></button>
+  </div>
+  <label class="sortrow"><span data-t="sortBy"></span>
+    <select id="sort"><option value="section" data-t="m_section"></option><option value="coarse_per_cm" data-t="m_coarse"></option>
+    <option value="waviness_deg" data-t="m_wav"></option><option value="tilt_abs" data-t="m_tilt"></option><option value="figure_contrast" data-t="m_fig"></option></select></label>
+  <div id="pctl" style="display:none">
+    <div class="seg" id="pmode" style="margin:10px 0 6px"><button data-p="avg" data-t="pm_avg"></button><button data-p="live" data-t="pm_live"></button></div>
+
+  </div>
+  <div id="legend"><i></i><span data-t="legend"></span><br><span data-t="rangeNote"></span></div>
+  <button class="btn primary" id="photoBtn" data-t="photo"></button>
+  <div class="hint" data-t="hint"></div>
+</div>
+<button id="lang" class="btn panel">中文</button>
+<div id="info" class="panel"></div>
+<div id="tl" class="panel">
+  <div class="tlhead" id="tlHead"></div>
+  <div class="tlrow"><button class="btn" id="tlPlay"></button>
+    <span class="tlend" data-t="tl_before"></span><input type="range" id="tlR" min="0" max="1000" value="0"><span class="tlend" id="tlEnd"></span>
+    <b id="tlPct">0%</b><button class="btn" id="tlExit" data-t="exit"></button></div>
+  <div class="tlrow" id="tlOpts" style="margin-top:8px;flex-wrap:wrap">
+    <div class="seg" id="lay" style="margin:0;min-width:180px"><button data-l="stack" data-t="stack"></button><button data-l="cols" data-t="cols"></button></div>
+    <label class="tlend"><input type="checkbox" id="liveChk" checked> <span data-t="liveChk"></span></label>
+
+  </div>
+  <div id="tlNow" class="k" style="margin-top:6px"></div>
+  <div id="tlVals"></div>
+  <div class="tlnote note" id="tlNote"></div>
+</div>
+<div id="ph" class="panel">
+  <div class="row" style="justify-content:space-between;align-items:center"><h2 data-t="ph_title"></h2><button class="x" id="phClose" style="position:static" aria-label="close">×</button></div>
+  <div id="phBody">
+    <div id="phStage"><div id="phDrop" data-t="ph_drop"></div><canvas id="phCv" style="display:none"></canvas></div>
+    <div id="phSide">
+      <ol><li data-t="ph_s1"></li><li data-t="ph_s2"></li><li data-t="ph_s3"></li></ol>
+      <label><span data-t="ph_file"></span><input type="file" id="phFile" accept="image/*"></label>
+      <label><span data-t="ph_len"></span><input type="number" id="phLen" min="1" max="12" step="0.25" value="2.5"></label>
+      <label><span data-t="ph_wid"></span><input type="number" id="phWid" min="1" max="8" step="0.25" value="3.5"></label>
+      <button class="btn" id="phAuto" data-t="ph_auto" disabled></button>
+      <canvas id="phPrev"></canvas>
+      <div id="phMsg"></div>
+      <button class="btn primary" id="phGo" data-t="ph_go" disabled></button>
+      <div class="note" data-t="ph_note"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216061723';
+
+const T = {
+  en: { title:'Charred red oak: before → after', sub:'Each block is built from its real outline. Top = front photo, bottom = back photo. Columns: size small → large. Rows: cutting section A–F, or sorted by a grain metric.',
+        before:'Before', after:'After', overlay:'Overlay', side:'Side by side', predict:'Predict', flip:'Flip over', vtop:'Top view', v34:'3/4 view', vlow:'From below',
+        sortBy:'Rows sorted by', m_section:'Section (cut order)', m_coarse:'Ring-band density', m_wav:'Waviness', m_tilt:'Tilt', m_fig:'Figure contrast', u_coarse:'bands/cm',
+        legend:'green line = measured outline after charring', pm_avg:'Average prediction', pm_live:'Live range', rangeNote:'Everything is at true scale and uses only this block’s own photo. Live range = the block shrinking between −1 and +1 typical error of the blind test.', stack:'Overlaid', cols:'Side by side', liveChk:'Live uncertainty', nowShow:'Now', avgShape:'average', less:'less shrinkage (−1 error)', more:'more shrinkage (+1 error)', measuredCol:'measured',
+        crackWeak:'Crack length: the model is barely better than guessing the average, so treat it as a rough guide only.', crackDir:'In the measured blocks most cracks ran across the grain', shapeNote:'Shape detail: a grain-driven model (each spot shrinks more across its own grain) was tested on the {n} measured blocks and was not more accurate than even shrinkage ({s} vs {r} mm), and the small edge irregularities did not repeat between top and bottom faces — so the prediction does not draw them. It will switch on automatically if new data shows it helps.',
+        similar:'', simNote:'', photo:'📷 Predict from your own photo',
+        hint:'Drag to orbit · right-drag to pan · scroll to zoom · click a block for details. Blocks without an after photo can be seen charred with Predict.',
+        cls:'Section', size:'Size', grain:'Grain (before photo)', measured:'Measured', predicted:'Predicted', loso:'Predicted blind',
+        sa:'Shrinkage across grain', sl:'Shrinkage along grain', shear:'Shear', bow:'Bow', cracks:'Crack length (both faces)', thick:'Thickness after',
+        risk:'Crack risk', low:'low', mid:'medium', high:'high', noafter:'No after photo yet.',
+        extrap:'This size is outside the measured sizes ({lo}–{hi}″). The prediction uses the nearest measured size, so treat it as a rough guess.',
+        lossNote:'“Predicted blind” = predicted by a model that never saw this section. ± = typical error of that kind of blind prediction.',
+        note:'Shrinkage uses one shared scale for the after photos (table level), not yet corrected with calipers.',
+        animA:'▶ Before → after (measured)', animP:'▶ Before → predicted forms', exit:'Back to all blocks', play:'Play', pause:'Pause', tl_before:'before', tl_after:'after', tl_pred:'predicted',
+        width:'Width (across grain)', length:'Length (along grain)', thickn:'Thickness', area:'Area shrinkage',
+        interp:'Only the start and end are known; the frames in between are a straight interpolation, not a recording of the charring process.',
+        predNote:'The end shape comes from this block’s size and grain only. The charred look is this block’s own photo recoloured; cracks are given as a risk, not drawn.',
+        ph_title:'Predict from a photo', ph_drop:'Choose a photo of one block (top view, whole block visible). Nothing is uploaded: everything runs in this browser.',
+        ph_s1:'Choose a top-view photo of the block.', ph_s2:'Drag the 4 orange dots onto the block corners.', ph_s3:'Enter its length along the grain, then Predict.',
+        ph_file:'Photo', ph_len:'Length along the grain (inches)', ph_wid:'Width across the grain (inches)', ph_auto:'Guess corners again', ph_go:'Predict',
+        ph_note:'Works best on red oak like the training blocks, photographed from straight above. The model was trained on {n} blocks, so predictions are rough.',
+        ph_busy:'Measuring the grain…', ph_turn:'The grain looked horizontal, so the block was turned 90° — check the length/width values.', yours:'Your block', lang:'中文' },
+  zh: { title:'炭化红橡木：烧前 → 烧后', sub:'每块都按真实轮廓建模。上表面 = 正面照片，底面 = 反面照片。列：尺寸从小到大；行：切割段 A–F，也可以按纹理指标排序。',
+        before:'烧前', after:'烧后', overlay:'叠加', side:'并排', predict:'预测', flip:'翻面', vtop:'俯视', v34:'斜视', vlow:'仰视',
+        sortBy:'行排序依据', m_section:'切割段（切割顺序）', m_coarse:'年轮带密度', m_wav:'波动度', m_tilt:'倾斜', m_fig:'花纹对比', u_coarse:'条/cm',
+        legend:'绿线 = 实测的烧后轮廓', pm_avg:'平均预测', pm_live:'实时范围', rangeNote:'全部是真实比例，只用这块木头自己的照片。实时范围 = 木块在盲测典型误差 −1 到 +1 之间收缩变化。', stack:'叠加', cols:'分列', liveChk:'实时不确定变化', nowShow:'当前', avgShape:'平均', less:'收缩偏少（−1 误差）', more:'收缩偏多（+1 误差）', measuredCol:'实测',
+        crackWeak:'裂缝长度：模型几乎不比直接猜平均值准，仅供参考。', crackDir:'实测木块里，大多数裂缝是横跨纹理的', shapeNote:'形状细节：我们用 {n} 块实测木块检验了"按局部纹理方向收缩"的模型，它并不比均匀收缩更准（{s} 对 {r} mm），而且边缘的小起伏在正反面之间对不上——所以预测里不画这些细节。以后补的数据如果显示它更准，会自动启用。',
+        similar:'', simNote:'', photo:'📷 用你自己的照片预测',
+        hint:'拖动旋转 · 右键拖动平移 · 滚轮缩放 · 点击木块看详情。没有烧后照片的木块，可以用"预测"模式看它们烧后的样子。',
+        cls:'切割段', size:'尺寸', grain:'纹理（烧前照片）', measured:'实测', predicted:'预测', loso:'盲测预测',
+        sa:'横纹收缩', sl:'顺纹收缩', shear:'剪切角', bow:'弯曲', cracks:'裂缝长度（两面）', thick:'烧后厚度',
+        risk:'裂缝风险', low:'低', mid:'中', high:'高', noafter:'还没有烧后照片。',
+        extrap:'这个尺寸超出了实测范围（{lo}–{hi}″），预测按最接近的实测尺寸计算，只能当作粗略估计。',
+        lossNote:'"盲测预测" = 模型在完全没见过这一段的情况下做的预测。± 是这类盲测的典型误差。',
+        note:'收缩率用的是烧后照片的统一比例（桌面高度），还没有用卡尺校正。',
+        animA:'▶ 烧前 → 烧后（实测）', animP:'▶ 烧前 → 预测形态', exit:'返回全部木块', play:'播放', pause:'暂停', tl_before:'烧前', tl_after:'烧后', tl_pred:'预测',
+        width:'宽（横纹方向）', length:'长（顺纹方向）', thickn:'厚度', area:'面积收缩',
+        interp:'只有起点和终点是已知的；中间过程是直线插值，不是炭化过程的真实记录。',
+        predNote:'终点形状只由这块木头自己的尺寸和纹理决定。炭化外观是它自己的照片重新上色；裂缝只给出风险，不画出来。',
+        ph_title:'用照片预测', ph_drop:'选择一张木块照片（俯拍，整块可见）。照片不会上传，全部在这个浏览器里计算。',
+        ph_s1:'选择一张俯拍的木块照片。', ph_s2:'把 4 个橙色圆点拖到木块的四个角上。', ph_s3:'输入顺纹方向的长度，然后点"预测"。',
+        ph_file:'照片', ph_len:'顺纹方向长度（英寸）', ph_wid:'横纹方向宽度（英寸）', ph_auto:'重新自动找角', ph_go:'预测',
+        ph_note:'最适合和训练样本一样的红橡木、正上方俯拍。模型只用了 {n} 块训练，预测比较粗略。',
+        ph_busy:'正在测量纹理…', ph_turn:'纹理看起来是横向的，已自动旋转 90°，请确认长宽数值。', yours:'你的木块', lang:'English' } };
+let lang = (navigator.language||'').startsWith('zh') ? 'zh' : 'en';
+try { lang = localStorage.getItem('bc3d-lang') || lang; } catch(e) {}
+const EMBED = window.parent !== window && !!window.parent.biocharPrediction;
+if (EMBED) { lang = window.parent.biocharLang?.() || lang; window.setLang = l => { lang = l; applyLang(); }; }
+const t = k => { let s = T[lang][k]; if (typeof s !== 'string') return s; if (data) s = s.replaceAll('{n}', data.blocks.filter(b => b.measured).length); if (model) s = s.replaceAll('{lo}', model.trained_sizes[0]).replaceAll('{hi}', model.trained_sizes.at(-1)); return s; };
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const dark = { matches: false, addEventListener() {} };   // always the light look, whatever the computer's setting
+const setBg = () => scene.background = new THREE.Color(dark.matches ? 0x1b1c1f : 0xf4f2ee);
+setBg(); dark.addEventListener('change', () => { setBg(); if (data) buildLabels(); });
+const camera = new THREE.PerspectiveCamera(35, 1, 5, 30000);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8580, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(400, 900, 600); scene.add(sun);
+const under = new THREE.DirectionalLight(0xffffff, 0.8); under.position.set(-300, -800, -200); scene.add(under);
+
+const DX = 235, DZ = 205, SIDE = 56, ACROSS = 88.9;
+const HOME = new THREE.Vector3(520, 1650, 1750), LOW = new THREE.Vector3(350, -1450, 1650), TOP = new THREE.Vector3(0, 2200, 1);
+const texLoader = new THREE.TextureLoader();
+const tex = url => { const tx = texLoader.load(url, () => need = true); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx; };
+const uvOf = (p, f) => { const s = f.uv_scale || [1, 1], o = f.uv_offset || [0, 0]; return [(p[0]*s[0] + o[0] + f.w/2)/f.w, 1 - (p[1]*s[1] + o[1] + f.h/2)/f.h]; };
+
+function cap(pts, y, face, upward) {
+  const v = pts.map(([x, z]) => new THREE.Vector2(x, z)), tris = THREE.ShapeUtils.triangulateShape(v, []), pos = [], uv = [];
+  for (const [a, b, c] of tris) {
+    let idx = [a, b, c]; const [p, q, r] = idx.map(i => pts[i]);
+    if ((((q[1]-p[1])*(r[0]-p[0]) - (q[0]-p[0])*(r[1]-p[1])) > 0) !== upward) idx = [a, c, b];
+    for (const i of idx) { pos.push(pts[i][0], y, pts[i][1]); uv.push(...uvOf(pts[i], face)); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals(); return g;
+}
+function alignRing(ref, ring) {
+  const n = ref.length; let best = 0, bd = Infinity;
+  for (let s = 0; s < n; s++) { let d = 0; for (let i = 0; i < n; i += 3) { const p = ring[(i + s) % n]; d += Math.hypot(ref[i][0] - p[0], ref[i][1] - p[1]); } if (d < bd) { bd = d; best = s; } }
+  return ref.map((_, i) => ring[(i + best) % n]);
+}
+function sides(top, bot0, h) {
+  const n = top.length, bot = alignRing(top, bot0), pos = [];
+  const cx = top.reduce((s, p) => s + p[0], 0)/n, cz = top.reduce((s, p) => s + p[1], 0)/n;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n;
+    const A = [top[i][0], h/2, top[i][1]], B = [top[j][0], h/2, top[j][1]], C = [bot[j][0], -h/2, bot[j][1]], D = [bot[i][0], -h/2, bot[i][1]];
+    const e = [B[0]-A[0], B[2]-A[2]], mid = [(A[0]+B[0])/2 - cx, (A[2]+B[2])/2 - cz], out = e[1]*mid[0] - e[0]*mid[1] > 0;
+    for (const P of (out ? [A, D, C, A, C, B] : [A, B, C, A, C, D])) pos.push(...P); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+function solid(top, bot, h, sideColor) {
+  const grp = new THREE.Group(), M = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: .88, side: THREE.DoubleSide });
+  grp.add(new THREE.Mesh(cap(top.outline, h/2, top, true), M(top.texObj || tex(top.tex))));
+  grp.add(new THREE.Mesh(cap(bot.outline, -h/2, bot, false), M(bot.texObj || tex(bot.tex))));
+  grp.add(new THREE.Mesh(sides(top.outline, bot.outline, h), M(null, sideColor)));
+  return grp;
+}
+function ghost(face, h) {
+  const g = new THREE.Group(), box = new THREE.BoxGeometry(face.w, h, face.h);
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: 0xc8843c })),
+        new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: 0xd9a066, transparent: true, opacity: .12, depthWrite: false })));
+  g.traverse(o => o.raycast = () => {}); return g;
+}
+function outlineLoop(face, y, color) {
+  const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(face.outline.map(([x, z]) => new THREE.Vector3(x, y, z))), new THREE.LineBasicMaterial({ color, depthTest: false }));
+  l.renderOrder = 5; l.raycast = () => {}; return l;
+}
+
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t2 = Math.imul(a ^ (a >>> 15), 1 | a); t2 = (t2 + Math.imul(t2 ^ (t2 >>> 7), 61 | t2)) ^ t2; return ((t2 ^ (t2 >>> 14)) >>> 0)/4294967296; }; }
+function gauss(r) { return Math.sqrt(-2*Math.log(r() + 1e-9))*Math.cos(2*Math.PI*r()); }
+function rectRing(w, l, sh = 0, bw = 0) { const n = 50, P = [];
+  for (let i = 0; i < n; i++) P.push([-w/2 + w*i/n, -l/2]); for (let i = 0; i < n; i++) P.push([w/2, -l/2 + l*i/n]);
+  for (let i = 0; i < n; i++) P.push([w/2 - w*i/n, l/2]); for (let i = 0; i < n; i++) P.push([-w/2, l/2 - l*i/n]);
+  return P.map(([x, z]) => [x, z + x*Math.tan(sh*Math.PI/180) + bw*(1 - (2*x/w)**2)]); }
+let pmode = 'avg', EX = 1, layout = 'stack', liveOn = true;
+let data, model, blocks = [], mode = 'after', flipped = false, need = true, selected = null;
+const rows = [], cols = [1.5, 2.5, 3.5, 4.5, 5.5, 6.5];
+const labelGroup = new THREE.Group(); scene.add(labelGroup);
+const gridGroup = new THREE.Group(); scene.add(gridGroup);
+const colX = i => (i - (cols.length - 1)/2)*DX;
+
+function sprite(text, size, color, weight = 600) {
+  const fs = 44, pad = 12, cv = document.createElement('canvas'), cx = cv.getContext('2d'), font = `${weight} ${fs}px -apple-system, "Segoe UI", Inter, Arial, sans-serif`;
+  cx.font = font; const w = Math.ceil(cx.measureText(text).width) + pad*2; cv.width = w; cv.height = fs + pad*2;
+  cx.font = font; cx.fillStyle = color; cx.textBaseline = 'middle'; cx.fillText(text, pad, cv.height/2);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(size*w/cv.height, size, 1); sp.renderOrder = 10; return sp;
+}
+let sortKey = 'section';
+const metricName = k => ({ section: t('m_section'), coarse_per_cm: t('m_coarse'), waviness_deg: t('m_wav'), tilt_abs: t('m_tilt'), figure_contrast: t('m_fig') })[k];
+const fmtMetric = (k, v) => k === 'coarse_per_cm' ? `${v.toFixed(2)} ${t('u_coarse')}` : k === 'figure_contrast' ? v.toFixed(3) : `${v.toFixed(1)}°`;
+function buildLabels() {
+  labelGroup.clear(); gridGroup.clear();
+  const ink = dark.matches ? '#ece8e2' : '#26231f', mute = dark.matches ? '#a49d93' : '#6f685f';
+  const z0 = -(rows.length - 1)/2*DZ, zEnd = -z0, xL = colX(0) - 200;
+  cols.forEach((s, i) => { const sp = sprite(`${s}″`, 28, ink); sp.position.set(colX(i), 0, zEnd + 150); labelGroup.add(sp); });
+  rows.forEach((r, j) => {
+    const a = sprite(`${t('cls')} ${r.cls}`, 30, ink); a.position.set(xL, 0, z0 + j*DZ - 12); labelGroup.add(a);
+    if (sortKey !== 'section') { const b = sprite(fmtMetric(sortKey, r.v), 21, mute, 400); b.position.set(xL, 0, z0 + j*DZ + 18); labelGroup.add(b); }
+  });
+  const ax = sprite(t('axX') || (lang === 'zh' ? '尺寸：小 → 大  →' : 'size: small → large  →'), 20, mute, 500); ax.position.set(0, 0, zEnd + 205); labelGroup.add(ax);
+  const az = sprite(metricName(sortKey) + (sortKey === 'section' ? '' : '  ↓'), 20, mute, 500); az.position.set(xL, 0, z0 - 125); labelGroup.add(az);
+  const pts = [];
+  cols.forEach((_, i) => pts.push(colX(i), -8, z0 - 110, colX(i), -8, zEnd + 110));
+  rows.forEach((_, j) => pts.push(xL + 80, -8, z0 + j*DZ, colX(cols.length - 1) + 150, -8, z0 + j*DZ));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  gridGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: dark.matches ? 0x3a3a3f : 0xd6cfc4 })));
+  need = true;
+}
+const metricOf = (b, k) => k === 'tilt_abs' ? b.features.tilt_abs : b.features[k];
+function applySort() {
+  for (const r of rows) { const bs = data.blocks.filter(b => b.cls === r.cls); r.v = sortKey === 'section' ? 0 : bs.reduce((s, b) => s + metricOf(b, sortKey), 0)/bs.length; }
+  rows.sort((a, b) => sortKey === 'section' ? a.cls.localeCompare(b.cls) : a.v - b.v);
+  const z0 = -(rows.length - 1)/2*DZ;
+  for (const b of blocks) b.cell.position.z = z0 + rows.findIndex(r => r.cls === b.d.cls)*DZ;
+  if (selected) sel.position.copy(selected.cell.position);
+  buildLabels();
+}
+function applyMode() {
+  document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  document.getElementById('legend').style.display = mode === 'predict' ? 'block' : 'none';
+  document.getElementById('pctl').style.display = mode === 'predict' ? 'block' : 'none';
+  document.querySelectorAll('#pmode button').forEach(b => b.classList.toggle('on', b.dataset.p === pmode));
+  for (const b of blocks) {
+    const side = mode === 'side' && b.after;
+    b.before.visible = mode === 'before' || mode === 'side' || (!b.after && mode !== 'predict' && mode !== 'overlay');
+    if (b.after) b.after.visible = mode === 'after' || mode === 'overlay' || mode === 'side';
+    b.ghost.visible = mode === 'overlay';
+    b.liveWrap.visible = mode === 'predict'; b.live.states = pmode === 'live' ? [b.allStates[0], b.allStates[1], b.allStates[2], b.allStates[1]] : [b.allStates[1]];
+    if (b.actualLine) b.actualLine.visible = mode === 'predict';
+    b.before.position.x = side ? -SIDE - 4 : 0; if (b.after) b.after.position.x = side ? SIDE + 4 : 0;
+    b.before.traverse(o => { if (o.material) { o.material.transparent = !b.after && mode !== 'before' && mode !== 'side'; o.material.opacity = o.material.transparent ? .35 : 1; } });
+  }
+  need = true;
+}
+let flipAnim = null, camAnim = null;
+function doFlip() {
+  flipped = !flipped; document.getElementById('flip').classList.toggle('on', flipped);
+  const from = blocks[0]?.pivot.rotation.z || 0, to = flipped ? Math.PI : 0, t0 = performance.now();
+  flipAnim = now => { const k = Math.min(1, (now - t0)/700), e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
+    for (const b of blocks) { b.pivot.rotation.z = from + (to - from)*e; b.pivot.position.y = b.base + Math.sin(e*Math.PI)*45; }
+    if (k >= 1) flipAnim = null; need = true; };
+}
+function flyTo(p, c) { const t0 = performance.now(), p0 = camera.position.clone(), c0 = controls.target.clone();
+  camAnim = now => { const k = Math.min(1, (now - t0)/700), e = 1 - Math.pow(1 - k, 3); camera.position.lerpVectors(p0, p, e); controls.target.lerpVectors(c0, c, e); if (k >= 1) camAnim = null; need = true; }; }
+const AIM = new THREE.Vector3(-170, 0, 40);   // shifts the grid right, clear of the control panel
+const view = kind => flyTo((kind === 'top' ? TOP : kind === 'low' ? LOW : HOME).clone().add(AIM), AIM.clone());
+
+const fmt = (v, u, d = 1) => v == null || Number.isNaN(v) ? '–' : `${(+v).toFixed(d)}${u}`;
+function predLine(pred) {
+  const e = n => model.targets[n].logo_mae, [rk, rc] = riskOf(pred.crack_total_mm);
+  return `<b>${t('predicted')}</b>: ${t('sa')} ${pred.shrink_across.toFixed(1)}% ± ${e('shrink_across').toFixed(1)} · ${t('sl')} ${pred.shrink_along.toFixed(1)}% ± ${e('shrink_along').toFixed(1)} · ${t('cracks')} ${Math.round(pred.crack_total_mm)} ± ${Math.round(e('crack_total_mm'))} mm · ${t('risk')} <span class="risk" style="color:${rc}">${t(rk)}</span>`;
+}
+const crackWeak = () => { const c = model.targets.crack_total_mm; return c.logo_mae > 0.9*c.baseline_mae ? `<div class="warn">${t('crackWeak')}</div>` : ''; };
+const shapeNote = () => model.shape_model.use_strain ? '' : t('shapeNote').replace('{s}', model.shape_model.strain_err_mm.toFixed(2)).replace('{r}', model.shape_model.rect_err_mm.toFixed(2));
+const riskOf = mm => mm < 40 ? ['low', 'var(--ok)'] : mm < 150 ? ['mid', 'var(--warn)'] : ['high', '#d33'];
+function predTable(d, pred, withMeasured) {
+  const err = n => model.targets[n].logo_mae, row = (label, n, u, dp = 1) => `<tr><td>${label}</td>${withMeasured ? `<td>${d.measured ? fmt(d.metrics[n], u, dp) : '–'}</td><td>${d.measured ? fmt(d.logo_pred?.[n], u, dp) : '–'}</td>` : ''}<td>${fmt(pred[n], u, dp)} <span class="k">± ${(+err(n)).toFixed(dp)}</span></td></tr>`;
+  const [rk, rc] = riskOf(pred.crack_total_mm);
+  return `<table class="t"><tr><th></th>${withMeasured ? `<th>${t('measured')}</th><th>${t('loso')}</th>` : ''}<th>${t('predicted')}</th></tr>
+    ${row(t('sa'), 'shrink_across', '%')}${row(t('sl'), 'shrink_along', '%')}${row(t('shear'), 'shear_deg', '°')}${row(t('bow'), 'bow_mm', ' mm', 2)}${row(t('cracks'), 'crack_total_mm', ' mm', 0)}</table>${crackWeak()}
+    <div style="margin-top:8px">${t('risk')}: <span class="risk" style="color:${rc}">${t(rk)}</span></div>`;
+}
+function info(b) {
+  const el = document.getElementById('info');
+  if (!b) { el.style.display = 'none'; selected = null; sel.visible = false; need = true; return; }
+  selected = b; const d = b.d, f = d.features;
+  el.innerHTML = `<button class="x" aria-label="close">×</button>
+    <h2>${d.label}</h2><div class="k">${t('cls')} ${d.cls} · ${t('size')} ${d.size}″</div>
+    <div class="k" style="margin-top:4px">${t('grain')}: ${t('m_coarse')} ${f.coarse_per_cm.toFixed(2)} ${t('u_coarse')} · ${t('m_wav')} ${f.waviness_deg.toFixed(1)}° · ${t('m_tilt')} ${f.tilt_abs.toFixed(1)}° · ${t('m_fig')} ${f.figure_contrast.toFixed(2)}</div>
+    ${predTable(d, d.pred, true)}
+    ${d.pred_extrapolated ? `<div class="warn">${t('extrap')}</div>` : ''}
+    ${d.measured ? '' : `<div class="note">${t('noafter')}</div>`}
+    <div class="k" style="margin-top:6px">${t('crackDir')} (${model.crack_dirs.cracks_across} / ${model.crack_dirs.cracks_across + model.crack_dirs.cracks_along + model.crack_dirs.cracks_oblique}).</div>
+    <div class="thumbs">
+      <figure><img src="${d.before_top.tex}" alt=""><figcaption>${t('tl_before')}</figcaption></figure>
+      ${d.measured ? `<figure><img src="${d.after_top.tex}" alt=""><figcaption>${t('tl_after')}</figcaption></figure>` : `<figure><img src="${d.pred_top.tex}" alt=""><figcaption>${t('tl_pred')}</figcaption></figure>`}
+    </div>
+    ${d.measured ? `<button class="btn primary go" id="goA">${t('animA')}</button>` : ''}
+    <button class="btn go" id="goP">${t('animP')}</button>
+
+    <div class="note">${t('lossNote')} ${t('note')} ${shapeNote()}</div>`;
+  el.style.display = 'block';
+  el.querySelector('.x').onclick = () => info(null);
+  el.querySelector('#goA')?.addEventListener('click', () => enterFocus(d, 'after', b.cell.position));
+  el.querySelector('#goP').onclick = () => enterFocus(d, 'pred', b.cell.position);
+
+  sel.position.copy(b.cell.position); sel.visible = true; need = true;
+}
+const sel = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([x, z]) => new THREE.Vector3(x*DX*.92, -7, z*DZ*.92))),
+  new THREE.LineBasicMaterial({ color: 0x2f6fdb })); sel.visible = false; scene.add(sel);
+
+// ---------- live morph: before -> one or several possible end forms ----------
+const rawCache = new Map();
+const rawTex = url => { if (!rawCache.has(url)) { const tx = texLoader.load(url, () => need = true); tx.anisotropy = 4; rawCache.set(url, tx); } return rawCache.get(url); };
+const morphVS = `attribute vec2 uvB; attribute vec2 uvP; attribute vec2 uvQ; varying vec2 vB; varying vec2 v1; varying vec2 v2; varying vec3 vN;
+  void main(){ vB = uvB; v1 = uvP; v2 = uvQ; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const morphFS = `uniform sampler2D tB; uniform sampler2D t1; uniform sampler2D t2; uniform float k; uniform float w; uniform float op; varying vec2 vB; varying vec2 v1; varying vec2 v2; varying vec3 vN;
+  void main(){ vec3 a = mix(texture2D(t1, v1).rgb, texture2D(t2, v2).rgb, w); vec3 c = mix(texture2D(tB, vB).rgb, a, k);
+    vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float sh = 0.62 + 0.38*max(dot(n, normalize(vec3(0.3, 0.85, 0.45))), 0.0);
+    gl_FragColor = vec4(c*sh, op); }`;
+const mean2 = P => [P.reduce((s, p) => s + p[0], 0)/P.length, P.reduce((s, p) => s + p[1], 0)/P.length];
+const idealCache = new WeakMap();
+function exRing(ring) {   // exaggerate the deviation from the ring's own bounding rectangle
+  if (EX === 1) return ring;
+  let ideal = idealCache.get(ring);
+  if (!ideal) { const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]), lo = [Math.min(...xs), Math.min(...zs)], hi = [Math.max(...xs), Math.max(...zs)], c = [(lo[0] + hi[0])/2, (lo[1] + hi[1])/2];
+    ideal = alignRing(ring, rectRing(hi[0] - lo[0], hi[1] - lo[1]).map(p => [p[0] + c[0], p[1] + c[1]])); idealCache.set(ring, ideal); }
+  return ring.map((p, i) => [ideal[i][0] + EX*(p[0] - ideal[i][0]), ideal[i][1] + EX*(p[1] - ideal[i][1])]);
+}
+const polyArea = R => { let a = 0; for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; a += p[0]*q[1] - q[0]*p[1]; } return Math.abs(a)/2; };
+function statesOf(d) {   // this block's own predicted shape at -1 error, average and +1 error
+  const sd = n => model.targets[n].resid_sd, p = d.pred;
+  const mk = (q, label) => {
+    const sa = p.shrink_across + q*sd('shrink_across'), sl = p.shrink_along + q*sd('shrink_along');
+    const fx = (1 - sa/100)/(1 - p.shrink_across/100), fz = (1 - sl/100)/(1 - p.shrink_along/100);
+    const sc = f => ({ ...f, outline: f.outline.map(([x, z]) => [x*fx, z*fz]), uv_scale: [(f.uv_scale || [1, 1])[0]/fx, (f.uv_scale || [1, 1])[1]/fz] });
+    return { label, q, top: sc(d.pred_top), bot: sc(d.pred_bot), h: 12.7*(1 - (sa + sl)/200), crack: p.crack_total_mm, sa, sl };
+  };
+  return [mk(-1, t('less')), mk(0, t('avgShape')), mk(1, t('more'))];
+}
+function measuredState(d) { return { label: t('measuredCol'), top: d.after_top, bot: d.after_bot, h: d.thick_after, crack: d.metrics.crack_total_mm, sa: d.metrics.shrink_across, sl: d.metrics.shrink_along }; }
+class LiveBlock {
+  constructor(d, states, opacity = 1) {
+    this.d = d; this.bT = d.before_top.outline; this.bB = alignRing(this.bT, d.before_bot.outline); this.n = this.bT.length; this.op = opacity;
+    this.prep = new Map(); this.states = states; this.pair = '';
+    const mk = (ring, face) => { const g = new THREE.BufferGeometry(), n = this.n, idx = [];
+      for (let i = 0; i < n; i++) idx.push(0, 1 + i, 1 + (i + 1) % n);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((n + 1)*3), 3));
+      g.setAttribute('uvB', new THREE.Float32BufferAttribute([uvOf(mean2(ring), face), ...ring.map(p => uvOf(p, face))].flat(), 2));
+      g.setAttribute('uvP', new THREE.Float32BufferAttribute(new Float32Array((n + 1)*2), 2)); g.setAttribute('uvQ', new THREE.Float32BufferAttribute(new Float32Array((n + 1)*2), 2));
+      g.setIndex(idx); return g; };
+    const mat = face => new THREE.ShaderMaterial({ vertexShader: morphVS, fragmentShader: morphFS, side: THREE.DoubleSide, transparent: opacity < 1, depthWrite: opacity >= 1,
+      uniforms: { tB: { value: face.rawObj || rawTex(face.tex) }, t1: { value: null }, t2: { value: null }, k: { value: 0 }, w: { value: 0 }, op: { value: opacity } } });
+    this.top = new THREE.Mesh(mk(this.bT, d.before_top), mat(d.before_top)); this.bot = new THREE.Mesh(mk(this.bB, d.before_bot), mat(d.before_bot));
+    this.sg = new THREE.BufferGeometry(); this.sg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(this.n*18), 3));
+    this.sm = new THREE.MeshStandardMaterial({ color: 0xa77b4f, roughness: .9, side: THREE.DoubleSide, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+    this.group = new THREE.Group(); this.group.add(this.top, this.bot, new THREE.Mesh(this.sg, this.sm));
+    this.group.traverse(o => { if (opacity < 1) { o.raycast = () => {}; o.renderOrder = 2; } });
+    this.cur = null;
+  }
+  P(s) {   // aligned rings + uvs for a state, cached
+    if (!this.prep.has(s)) { const rt = alignRing(this.bT, s.top.outline), rb = alignRing(this.bT, s.bot.outline);
+      this.prep.set(s, { rt, rb, ut: [uvOf(mean2(rt), s.top), ...rt.map(p => uvOf(p, s.top))].flat(), ub: [uvOf(mean2(rb), s.bot), ...rb.map(p => uvOf(p, s.bot))].flat() }); }
+    return this.prep.get(s);
+  }
+  set(k, u = 0) {
+    const N = this.states.length, i = ((Math.floor(u) % N) + N) % N, j = (i + 1) % N, f = u - Math.floor(u), w = N > 1 ? f*f*(3 - 2*f) : 0;
+    const A = this.states[i], B = this.states[j], pa = this.P(A), pb = this.P(B), key = i + '-' + j + '-' + N;
+    if (key !== this.pair) { this.pair = key;
+      for (const [mesh, ua, ub, fa, fb] of [[this.top, pa.ut, pb.ut, A.top, B.top], [this.bot, pa.ub, pb.ub, A.bot, B.bot]]) {
+        mesh.geometry.attributes.uvP.array.set(ua); mesh.geometry.attributes.uvP.needsUpdate = true;
+        mesh.geometry.attributes.uvQ.array.set(ub); mesh.geometry.attributes.uvQ.needsUpdate = true;
+        mesh.material.uniforms.t1.value = fa.rawObj || rawTex(fa.tex); mesh.material.uniforms.t2.value = fb.rawObj || rawTex(fb.tex); } }
+    const L = (a, b, q) => a + (b - a)*q, ra = exRing(pa.rt), rb2 = exRing(pb.rt), ba = exRing(pa.rb), bb2 = exRing(pb.rb);
+    const h = L(this.d.thick_before, L(A.h, B.h, w), k);
+    const Tp = this.bT.map((p, m) => { const tx = L(ra[m][0], rb2[m][0], w), tz = L(ra[m][1], rb2[m][1], w); return [L(p[0], tx, k), L(p[1], tz, k)]; });
+    const Bp = this.bB.map((p, m) => { const tx = L(ba[m][0], bb2[m][0], w), tz = L(ba[m][1], bb2[m][1], w); return [L(p[0], tx, k), L(p[1], tz, k)]; });
+    const fill = (g, R, y) => { const a = g.attributes.position.array, c = mean2(R); a[0] = c[0]; a[1] = y; a[2] = c[1];
+      R.forEach((p, m) => { a[3 + 3*m] = p[0]; a[4 + 3*m] = y; a[5 + 3*m] = p[1]; }); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); };
+    fill(this.top.geometry, Tp, h/2); fill(this.bot.geometry, Bp, -h/2);
+    const a = this.sg.attributes.position.array; let o = 0;
+    for (let m = 0; m < this.n; m++) { const q = (m + 1) % this.n;
+      for (const P of [[Tp[m], h/2], [Tp[q], h/2], [Bp[q], -h/2], [Tp[m], h/2], [Bp[q], -h/2], [Bp[m], -h/2]]) { a[o++] = P[0][0]; a[o++] = P[1]; a[o++] = P[0][1]; } }
+    this.sg.attributes.position.needsUpdate = true; this.sg.computeVertexNormals(); this.sg.computeBoundingSphere();
+    for (const mesh of [this.top, this.bot]) { mesh.material.uniforms.k.value = k; mesh.material.uniforms.w.value = w; }
+    this.sm.color.set(0xa77b4f).lerp(new THREE.Color(0x2a2b30), k);
+    const Tt = this.bT.map((p, m) => [L(p[0], L(pa.rt[m][0], pb.rt[m][0], w), k), L(p[1], L(pa.rt[m][1], pb.rt[m][1], w), k)]);   // true (not exaggerated) shape for the read-outs
+    this.group.position.y = h/2; this.cur = { Tp, Tt, h, A, B, w }; need = true;
+  }
+}
+// live phase: hold each form ~1.2 s, then morph to the next for ~1.2 s
+const liveU = (now, off = 0) => { const T = now/2400 + off, i = Math.floor(T), f = T - i; return i + Math.max(0, (f - 0.5)*2); };
+
+let focus = null, playing = false, tlK = 0, lastNow = 0;
+function setK(k) {
+  tlK = Math.max(0, Math.min(1, k)); if (!focus) return;
+  updateFocus(performance.now());
+  document.getElementById('tlR').value = Math.round(tlK*1000); document.getElementById('tlPct').textContent = Math.round(tlK*100) + '%';
+}
+function updateFocus(now) {
+  const live = focus.target !== 'after' && liveOn && tlK >= 1, u = live ? liveU(now) : 0;
+  if (focus.layout === 'stack') {
+    focus.main.set(tlK, u);
+    focus.ghosts.forEach(g => { g.set(1, 0); g.group.visible = tlK >= 0.98 && focus.target !== 'after'; });
+  } else focus.cols.forEach((c, i) => c.set(tlK, 0));
+  if (focus.actual) focus.actual.visible = tlK >= 0.98;
+  // read-outs from the shape on screen
+  const lb = focus.layout === 'stack' ? focus.main : focus.cols[0], c = lb.cur, d = focus.d;
+  const xs = c.Tt.map(p => p[0]), zs = c.Tt.map(p => p[1]), W0 = d.width_mm || ACROSS, L0 = d.size*25.4;
+  const W = Math.max(...xs) - Math.min(...xs), L = Math.max(...zs) - Math.min(...zs), ar = 100*(1 - polyArea(c.Tt)/(W0*L0));
+  const cur = c.w < 0.5 ? c.A : c.B;
+  document.getElementById('tlNow').innerHTML = focus.target === 'after' || focus.layout === 'cols' ? '' :
+    `${t('nowShow')}: ${t('sa')} <b>${(c.A.sa + (c.B.sa - c.A.sa)*c.w).toFixed(1)}%</b> · ${t('sl')} <b>${(c.A.sl + (c.B.sl - c.A.sl)*c.w).toFixed(1)}%</b> · ${t('risk')} ${t(riskOf(d.pred.crack_total_mm)[0])}`;
+  const rows2 = [[t('width'), W.toFixed(1) + ' mm'], [t('length'), L.toFixed(1) + ' mm'], [t('thickn'), '≈ ' + c.h.toFixed(1) + ' mm'], [t('area'), ar.toFixed(1) + '%']];
+  document.getElementById('tlVals').innerHTML = rows2.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
+}
+function setPlay(p) { playing = p; document.getElementById('tlPlay').textContent = p ? t('pause') : t('play'); if (p && tlK >= 1) setK(0); lastNow = performance.now(); }
+function tlText() {
+  if (!focus) return;
+  document.getElementById('tlHead').textContent = `${focus.d.label} · ${t(focus.target === 'after' ? 'animA' : 'animP').replace('▶ ', '')}`;
+  document.getElementById('tlEnd').textContent = focus.target === 'after' ? t('tl_after') : t('tl_pred');
+  document.getElementById('tlNote').textContent = t('interp') + (focus.target === 'pred' ? ' ' + t('predNote') + ' ' + t('rangeNote') : '');
+  document.getElementById('tlOpts').style.display = focus.target === 'after' ? 'none' : 'flex';
+  document.querySelectorAll('#lay button').forEach(b => b.classList.toggle('on', b.dataset.l === focus.layout));
+}
+function buildFocus() {
+  const f = focus; if (f.group) { scene.remove(f.group); f.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.map) o.material.dispose?.(); }); }
+  const d = f.d, grp = new THREE.Group(); grp.position.copy(f.at); f.group = grp; scene.add(grp); f.labels = [];
+  if (f.target === 'after') { f.layout = 'stack'; f.main = new LiveBlock(d, [measuredState(d)]); grp.add(f.main.group); f.ghosts = []; f.actual = null; }
+  else if (f.layout === 'stack') {
+    const st = statesOf(d); f.main = new LiveBlock(d, [st[0], st[1], st[2], st[1]]); grp.add(f.main.group);
+    f.ghosts = [st[0], st[2]].map(s => { const g = new LiveBlock(d, [s], 0.16); grp.add(g.group); return g; });
+    f.actual = d.measured ? outlineLoop({ outline: exRing(alignRing(d.before_top.outline, d.after_top.outline)) }, d.thick_after + 1, 0x18a957) : null; if (f.actual) grp.add(f.actual);
+  } else {
+    const st = statesOf(d); if (d.measured) st.push(measuredState(d));
+    const W = (d.width_mm || ACROSS) + 45; f.cols = st.map((s, i) => { const lb = new LiveBlock(d, [s]); lb.group.position.x = (i - (st.length - 1)/2)*W; grp.add(lb.group);
+      const sp = sprite(s.label, 13, s.label === t('measuredCol') ? '#18a957' : (dark.matches ? '#ece8e2' : '#26231f')); sp.position.set(lb.group.position.x, 22, -d.size*25.4/2 - 18); grp.add(sp); return lb; });
+    f.actual = null;
+  }
+  const span = f.layout === 'cols' ? ((f.d.width_mm || ACROSS) + 45)*(f.cols.length) : 0, r = 80 + d.size*25.4*0.9 + span*0.55;
+  flyTo(new THREE.Vector3(f.at.x + r*0.6, r*1.5, f.at.z + r*1.9), f.at.clone().add(new THREE.Vector3(0, 0, r*0.42)));
+  tlText(); setK(tlK);
+}
+function enterFocus(d, target, at) {
+  if (focus) exitFocus(true);
+  if (flipped) doFlip(), flipAnim(performance.now() + 1000);
+  focus = { d, target, at: at.clone(), layout };
+  for (const x of blocks) x.cell.visible = false; labelGroup.visible = gridGroup.visible = sel.visible = false;
+  document.body.classList.add('focus'); document.getElementById('tl').style.display = 'block';
+  tlK = 0; buildFocus(); setPlay(true);
+}
+function exitFocus(quiet) {
+  if (!focus) return; scene.remove(focus.group); document.getElementById('tlPred')?.remove();
+  focus = null; playing = false; for (const x of blocks) x.cell.visible = true; labelGroup.visible = gridGroup.visible = true;
+  document.body.classList.remove('focus'); document.getElementById('tl').style.display = 'none';
+  if (!quiet) { info(null); view('34'); }
+}
+document.getElementById('tlR').oninput = e => { setPlay(false); setK(e.target.value/1000); };
+document.getElementById('tlPlay').onclick = () => setPlay(!playing);
+document.getElementById('tlExit').onclick = () => exitFocus();
+document.querySelectorAll('#lay button').forEach(b => b.onclick = () => { layout = b.dataset.l; if (focus) { focus.layout = layout; buildFocus(); } });
+document.getElementById('liveChk').onchange = e => { liveOn = e.target.checked; need = true; };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.getElementById('ph').classList.contains('open')) closePhoto(); else exitFocus(); } });
+
+// ---------- predict from a photo ----------
+const ph = { img: null, src: null, corners: null, drag: -1, scale: 1 };
+const phCv = document.getElementById('phCv'), phMsg = document.getElementById('phMsg');
+function openPhoto() { document.getElementById('ph').classList.add('open'); }
+function closePhoto() { document.getElementById('ph').classList.remove('open'); }
+function drawPhoto() {
+  if (!ph.src) return; const c = phCv.getContext('2d'), s = ph.scale;
+  c.drawImage(ph.src, 0, 0, phCv.width, phCv.height);
+  c.strokeStyle = '#f47230'; c.lineWidth = 2; c.beginPath(); ph.corners.forEach(([x, y], i) => i ? c.lineTo(x*s, y*s) : c.moveTo(x*s, y*s)); c.closePath(); c.stroke();
+  ph.corners.forEach(([x, y]) => { c.beginPath(); c.arc(x*s, y*s, 9, 0, 7); c.fillStyle = 'rgba(244,114,48,.85)'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); });
+}
+function fitCanvas() {
+  if (!ph.src) return; const st = document.getElementById('phStage').getBoundingClientRect();
+  ph.scale = Math.min((st.width - 10)/ph.src.width, (st.height - 10)/ph.src.height, 1);
+  phCv.width = Math.round(ph.src.width*ph.scale); phCv.height = Math.round(ph.src.height*ph.scale); drawPhoto();
+}
+document.getElementById('phFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f); const s = Math.min(1, 2400/Math.max(bmp.width, bmp.height));
+    const src = document.createElement('canvas'); src.width = Math.round(bmp.width*s); src.height = Math.round(bmp.height*s); src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height);
+    ph.src = src; ph.corners = guessCorners(src);
+    document.getElementById('phDrop').style.display = 'none'; phCv.style.display = 'block'; fitCanvas();
+    document.getElementById('phGo').disabled = false; document.getElementById('phAuto').disabled = false; phMsg.textContent = '';
+  } catch (err) { phMsg.textContent = String(err.message || err); }
+};
+document.getElementById('phAuto').onclick = () => { ph.corners = guessCorners(ph.src); drawPhoto(); };
+const pt = e => { const r = phCv.getBoundingClientRect(); return [(e.clientX - r.left)/ph.scale*(phCv.width/r.width), (e.clientY - r.top)/ph.scale*(phCv.height/r.height)]; };
+phCv.addEventListener('pointerdown', e => { if (!ph.corners) return; const p = pt(e); let bi = -1, bd = 40/ph.scale;
+  ph.corners.forEach((c, i) => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; bi = i; } }); ph.drag = bi; if (bi >= 0) phCv.setPointerCapture(e.pointerId); });
+phCv.addEventListener('pointermove', e => { if (ph.drag < 0) return; ph.corners[ph.drag] = pt(e); drawPhoto(); });
+phCv.addEventListener('pointerup', () => ph.drag = -1);
+addEventListener('resize', () => { if (document.getElementById('ph').classList.contains('open')) fitCanvas(); });
+function orderCorners(P) {   // -> top-left, top-right, bottom-right, bottom-left (screen order)
+  const c = mean2(P), Q = [...P].sort((a, b) => Math.atan2(a[1] - c[1], a[0] - c[0]) - Math.atan2(b[1] - c[1], b[0] - c[0]));
+  let tl = 0; Q.forEach((q, j) => { if (q[0] + q[1] < Q[tl][0] + Q[tl][1]) tl = j; });
+  return Q.map((_, k) => Q[(k + tl) % 4]);
+}
+document.getElementById('phGo').onclick = async () => {
+  phMsg.textContent = t('ph_busy'); await new Promise(r => setTimeout(r, 30));
+  let Lin = +document.getElementById('phLen').value, Win = +document.getElementById('phWid').value;
+  const P = orderCorners(ph.corners), d01 = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]), d12 = Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]);
+  // the side that is longer in the photo should get the longer real dimension
+  let C = (d12 >= d01) === (Lin >= Win) ? P : [P[1], P[2], P[3], P[0]];
+  let img = rectify(ph.src, C, Win*25.4, Lin*25.4), f = grainFeatures(img), turned = false;
+  if (Math.abs(f.tilt_deg) > 45) { C = [C[1], C[2], C[3], C[0]]; img = rectify(ph.src, C, Win*25.4, Lin*25.4); f = grainFeatures(img); turned = true; }
+  const x = { size: Lin, coarse_per_cm: f.coarse_per_cm, waviness_deg: f.waviness_deg, tilt_abs: Math.abs(f.tilt_deg), figure_contrast: f.figure_contrast, coherence: f.coherence };
+  const pred = predictAll(model, x);
+  const prev = document.getElementById('phPrev'); prev.width = img.width; prev.height = img.height; prev.getContext('2d').putImageData(img, 0, 0); prev.style.display = 'block';
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.getContext('2d').putImageData(img, 0, 0);
+  const cc = document.createElement('canvas'); cc.width = img.width; cc.height = img.height; cc.getContext('2d').putImageData(charLook(img), 0, 0);
+  const W = Win*25.4, L = Lin*25.4, W2 = W*(1 - pred.shrink_across/100), L2 = L*(1 - pred.shrink_along/100);
+  const ring = (w, l, sh = 0, bw = 0) => { const n = 50, P2 = [];
+    for (let i = 0; i < n; i++) P2.push([-w/2 + w*i/n, -l/2]); for (let i = 0; i < n; i++) P2.push([w/2, -l/2 + l*i/n]);
+    for (let i = 0; i < n; i++) P2.push([w/2 - w*i/n, l/2]); for (let i = 0; i < n; i++) P2.push([-w/2, l/2 - l*i/n]);
+    return P2.map(([px, pz]) => [px, pz + px*Math.tan(sh*Math.PI/180) + bw*(1 - (2*px/w)**2)]); };
+  const mk = (canvasEl, raw) => { const tx = new THREE.CanvasTexture(canvasEl); if (!raw) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
+  const before = { w: W, h: L, outline: ring(W, L), texObj: mk(cv), rawObj: mk(cv, true) };
+  const predF = { w: W, h: L, uv_scale: [W/W2, L/L2], outline: ring(W2, L2, pred.shear_deg, pred.bow_mm), texObj: mk(cc), rawObj: mk(cc, true) };
+  const d = { label: t('yours'), size: Lin, width_mm: W, thick_before: 12.7, thick_pred: 12.7*(1 - (pred.shrink_across + pred.shrink_along)/200), pred,
+              before_top: before, before_bot: before, pred_top: predF, pred_bot: predF, features: x };
+  phMsg.innerHTML = (turned ? t('ph_turn') + '<br>' : '') + predTable({ measured: false }, pred, false) +
+    (Lin < model.trained_sizes[0] || Lin > model.trained_sizes.at(-1) ? `<div class="warn">${t('extrap')}</div>` : '');
+  closePhoto(); enterFocus(d, 'pred', new THREE.Vector3(0, 0, 0));
+  const box = document.createElement('div'); box.className = 'note'; box.id = 'tlPred'; box.style.color = 'var(--ink)'; box.innerHTML = predLine(pred) + (Lin < model.trained_sizes[0] || Lin > model.trained_sizes.at(-1) ? `<div class="warn">${t('extrap')}</div>` : '');
+  document.getElementById('tlPred')?.remove(); document.getElementById('tlNote').before(box);
+};
+document.getElementById('photoBtn').onclick = openPhoto;
+document.getElementById('phClose').onclick = closePhoto;
+
+// ---------- wiring ----------
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh' : 'en';
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  document.getElementById('lang').textContent = t('lang');
+  if (data) { buildLabels(); if (selected && !focus) info(selected); if (focus) { setK(tlK); setPlay(playing); tlText(); } }
+}
+if (EMBED) document.getElementById('lang').style.display = 'none';
+document.getElementById('lang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('bc3d-lang', lang); } catch(e) {} applyLang(); };
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; applyMode(); });
+document.getElementById('flip').onclick = doFlip;
+document.getElementById('vTop').onclick = () => view('top');
+document.getElementById('v34').onclick = () => view('34');
+document.getElementById('vLow').onclick = () => view('low');
+document.getElementById('sort').onchange = e => { sortKey = e.target.value; applySort(); };
+document.querySelectorAll('#pmode button').forEach(b => b.onclick = () => { pmode = b.dataset.p; applyMode(); });
+
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let down = null;
+canvas.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+canvas.addEventListener('pointerup', e => {
+  if (focus || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  mouse.set(e.clientX/innerWidth*2 - 1, -e.clientY/innerHeight*2 + 1); ray.setFromCamera(mouse, camera);
+  const vis = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  const hit = ray.intersectObjects(blocks.map(b => b.cell), true).find(h => h.object.isMesh && vis(h.object));
+  let blk = null; if (hit) hit.object.traverseAncestors(a => { const f = blocks.find(b => b.cell === a); if (f) blk = f; });
+  info(blk);
+});
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.fov = innerWidth < innerHeight ? 55 : 35; camera.updateProjectionMatrix(); need = true; }
+addEventListener('resize', resize);
+controls.addEventListener('change', () => need = true);
+
+(async () => {
+  // Inside the biochar web tool the data comes from the folder the user opened (site/ in Biochar_train), never from the server.
+  const host = window.parent !== window ? window.parent.biocharPrediction : null;
+  if (host) { const got = await host(); if (!got || got.error) { document.getElementById('load').textContent = got?.error || 'No data'; return; }
+    ({ data, model } = got); const fix = o => { if (Array.isArray(o)) o.forEach(fix); else if (o && typeof o === 'object') for (const k in o) { const v = o[k]; if (typeof v === 'string' && v.startsWith('tex/')) o[k] = got.url(v); else fix(v); } }; fix(data); }
+  else [data, model] = await Promise.all([fetch('blocks.json').then(r => r.json()), fetch('model.json').then(r => r.json())]);
+  for (const c of [...new Set(data.blocks.map(b => b.cls))].sort()) rows.push({ cls: c, v: 0 });
+  for (const d of data.blocks) {
+    const cell = new THREE.Group(), pivot = new THREE.Group();
+    cell.position.x = colX(cols.indexOf(d.size));
+    const before = solid(d.before_top, d.before_bot, d.thick_before, 0xa77b4f);
+    const after = d.measured ? solid(d.after_top, d.after_bot, d.thick_after, 0x2a2b30) : null;
+    const gh = ghost(d.before_top, d.thick_before);
+    const allStates = statesOf(d), live = new LiveBlock(d, [allStates[1]]); live.set(1, 0);
+    const lg = new THREE.Group(); lg.add(live.group); lg.position.y = -d.thick_before/2;   // LiveBlock sits on y = 0; the pivot is at mid-height
+    pivot.add(before, gh, lg); if (after) pivot.add(after);
+    const actualRing = d.measured ? alignRing(d.before_top.outline, d.after_top.outline) : null;
+    let actualLine = null; if (d.measured) { actualLine = outlineLoop({ outline: exRing(actualRing) }, d.thick_pred - d.thick_before/2 + 0.8, 0x18a957); pivot.add(actualLine); }
+    const base = d.thick_before/2; pivot.position.y = base; cell.add(pivot); scene.add(cell);
+    blocks.push({ d, cell, pivot, before, after, live, liveWrap: lg, allStates, ghost: gh, actualLine, actualRing, base, off: (data.blocks.indexOf(d)*0.37) % 4 });
+  }
+  document.getElementById('load').remove();
+  applyLang(); applyMode(); applySort(); resize();
+  camera.position.copy(HOME).add(AIM); controls.target.copy(AIM); controls.update();
+})();
+
+renderer.setAnimationLoop(now => {
+  if (flipAnim) flipAnim(now);
+  if (camAnim) camAnim(now);
+  if (focus && playing) { const dt = (now - lastNow)/1000; lastNow = now; setK(tlK + dt/4); if (tlK >= 1) setPlay(false); }
+  else if (focus && tlK >= 1 && liveOn && focus.target !== 'after' && focus.layout === 'stack') updateFocus(now);
+  if (!focus && mode === 'predict') for (const b of blocks) { if (pmode === 'live') b.live.set(1, liveU(now, b.off)); else if (b.live.pair !== '0-0-1' || b.live._ex !== EX) { b.live.set(1, 0); } b.live._ex = EX; }
+  if (controls.update()) need = true;
+  if (need) { renderer.render(scene, camera); need = false; }
+});
+</script>
+</body>
+</html>

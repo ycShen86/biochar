@@ -1,19 +1,19 @@
-import { ZH, HELP } from './i18n.js';
-import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js';
-import { CRACK_DEFAULTS, faceCracks } from './cracks.js';
-import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg } from './stats.js';
-import { blockFeatures } from './grain.js';
-import { View } from './review.js';
-import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip } from './charts.js';
-import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js';
-import { glossaryHtml, miniIcon } from './glossary.js';
-import { ACROSS_MM as ACR } from './geom.js';
-import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js';
+import { ZH, HELP } from './i18n.js?v=20261216061723';
+import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216061723';
+import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216061723';
+import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg } from './stats.js?v=20261216061723';
+import { blockFeatures } from './grain.js?v=20261216061723';
+import { View } from './review.js?v=20261216061723';
+import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip } from './charts.js?v=20261216061723';
+import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216061723';
+import { glossaryHtml, miniIcon } from './glossary.js?v=20261216061723';
+import { ACROSS_MM as ACR } from './geom.js?v=20261216061723';
+import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216061723';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const qLang = new URLSearchParams(location.search).get('lang'); if (qLang === 'en' || qLang === 'zh') localStorage.setItem('bw-lang', qLang);
 let lang = localStorage.getItem('bw-lang') || 'en';
-const t = s => lang === 'zh' ? (ZH[s] ?? s) : (s === 'size_warn' ? '⚠ image is now {now}, annotations were made on {was}: the file may have been rotated or replaced' : s === 'read_only' ? 'Read-only: this browser cannot write to the folder, so saves are downloads. Use Chrome or Edge to save straight into the folder.' : s === 'start_text' ? 'Press “Open folder” and pick the Biochar_train folder (with BEFORE (x0_1), AFTER (x0_2) and annotations). Photos are read on your computer only; nothing is uploaded.' : s === 'waiting_grain' ? 'Grain features are still being computed; grain effects and models appear when they are done.' : s === 'no_blocks' ? 'No block has both faces reviewed yet.' : s);
+const t = s => lang === 'zh' ? (ZH[s] ?? s) : (s === 'size_warn' ? '⚠ image is now {now}, annotations were made on {was}: the file may have been rotated or replaced' : s === 'read_only' ? 'Read-only: this browser cannot write to the folder, so saves are downloads. Use Chrome or Edge to save straight into the folder.' : s === 'start_text' ? 'Press “Open folder” and pick the Biochar_train folder (with BEFORE (x0_1), AFTER (x0_2) and annotations). Photos are read on your computer only; nothing is uploaded.' : s === 'waiting_grain' ? 'Grain features are still being computed; grain effects and models appear when they are done.' : s === 'no_blocks' ? 'No block has both faces reviewed yet.' : s === 'pred_open' ? 'Open the Biochar_train folder first.' : s === 'pred_missing' ? 'The folder has no site/blocks.json and site/model.json. Run python3 analysis/build_all.py to make them.' : s);
 const L = pair => pair[lang === 'zh' ? 1 : 0];
 const S = { src: null, auto: null, ann: {}, keys: [], cur: null, undo: [], cf: { f: 1, n: 0 }, grain: {}, photos: new Map() };
 const cur = () => S.cur ? S.ann[S.cur] : null;
@@ -35,6 +35,7 @@ async function openSource(src, keep = null) {
   S.cf = caliperFactor(S.ann);
   $('#folderName').textContent = src.name || ''; $('#ro').hidden = src.writable; $('#start').hidden = true; $('#app').hidden = false;
   renderList(); if (S.keys.length) await select(keep && S.keys.includes(keep) ? keep : S.keys[0]);
+  S.loadedAt = new Date(); showLoaded();
   toast(`${t('Loaded')}: ${S.keys.length} ${t('faces')}`); markDirty(); if (tab === 'stats') renderStats(); scheduleGrain();
 }
 async function photoDirs(src) { const top = await src.list(''), out = []; for (const e of top) if (e.dir && /BEFORE/i.test(e.name)) out.push([e.name, 'before']); else if (e.dir && /AFTER/i.test(e.name)) out.push([e.name, 'after']); return out; }
@@ -143,7 +144,7 @@ function metricsPanel() {
 }
 
 /* ---------------- grain features (computed in a worker, cached in annotations/grain_features.json) ---------------- */
-const worker = new Worker(new URL('./grain_worker.js', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
+const worker = new Worker(new URL('./grain_worker.js?v=20261216061723', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
 worker.onmessage = e => { const p = pending.get(e.data.id); pending.delete(e.data.id); e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data.f); };
 const grainHash = a => JSON.stringify([a.before?.file, a.before?.outline, a.along_mm]);
 let grainBusy = false, grainT = null, grainSaveT = null;
@@ -167,7 +168,7 @@ function markDirty() { statsDirty = visDirty = rDirty = true; }
 const getR = () => { if (rDirty || !R) { R = compute(); rDirty = false; } return R; };
 const crackOpt = () => ({ gap: +$('#cGap').value || CRACK_DEFAULTS.gap, angle: +$('#cAng').value || CRACK_DEFAULTS.angle, touch: +$('#cTouch').value || CRACK_DEFAULTS.touch });
 function scheduleStats() { if (tab !== 'stats' && tab !== 'visual') return; clearTimeout(statsT); statsT = setTimeout(() => tab === 'stats' ? renderStats() : renderVisual(), 700); }
-$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
+$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'pred') showPred(); if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
 ['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget', '#sCrackM'].forEach(id => $(id).addEventListener('change', () => { markDirty(); renderStats(); }));
 ['#vCrackM', '#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric', '#gsView', '#gsCol', '#gsPic', '#gsBound'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
 function compute() {
@@ -353,13 +354,37 @@ function renderVisual() {
   $('#vxShrink').textContent = zh ? '虚线 = 烧前尺寸' : 'Dashed = size before charring'; $('#vxCrack').textContent = ''; $('#vxDir').textContent = '';
   drawDemos(); drawGrainSpace(); blocks.render();
 }
+function showLoaded() { if (!S.loadedAt) return; const n = new Set(S.keys.map(k => k.split('_')[0])).size;
+  $('#loadedAt').textContent = `${t('Data loaded')} ${S.loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })} · ${n} ${t('blocks')} · ${S.keys.length} ${t('faces')}`; }
+const VER = (new URL(import.meta.url).searchParams.get('v') || 'dev'); { const d = VER.length === 14 ? new Date(Date.UTC(+VER.slice(0, 4), +VER.slice(4, 6) - 1, +VER.slice(6, 8), +VER.slice(8, 10), +VER.slice(10, 12))) : null;
+  $('#ver').textContent = 'v ' + (d ? d.toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : VER); }
+$('#ver').title = t('Web page version (last update)');
 async function reloadData() {
-  if (!S.src) return; if (saveT) { clearTimeout(saveT); saveT = null; await saveNow(); }
+  if (!S.src) return; const btns = $$('.bReload'); btns.forEach(b => { b.disabled = true; b.dataset.old = b.innerHTML; b.textContent = t('Reloading…'); });
+  try { await reloadInner(); } finally { btns.forEach(b => { b.disabled = false; b.innerHTML = b.dataset.old; }); }
+  $('#loadedAt').classList.add('flash'); setTimeout(() => $('#loadedAt').classList.remove('flash'), 1600);
+}
+async function reloadInner() { if (saveT) { clearTimeout(saveT); saveT = null; await saveNow(); }
   const keepTab = tab; await openSource(S.src, S.cur); markDirty(); blocks.tex.clear();
-  if (keepTab === 'stats') renderStats(); else if (keepTab === 'visual') renderVisual();
+  predLoaded = false; if (keepTab === 'stats') renderStats(); else if (keepTab === 'visual') renderVisual(); else if (keepTab === 'pred') showPred(true);
   toast(`${t('Data reloaded')}: ${S.keys.length} ${t('faces')}`);
 }
 $$('.bReload').forEach(b => b.onclick = reloadData);
+
+/* ---------------- prediction tab: the 3D page in prediction/, fed with site/ data from the opened folder ---------------- */
+let predUrls = [];
+window.biocharLang = () => lang;
+window.biocharPrediction = async () => {
+  if (!S.src) return { error: t('pred_open') };
+  const bj = await S.src.text('site/blocks.json'), mj = await S.src.text('site/model.json');
+  if (!bj || !mj) return { error: t('pred_missing') };
+  predUrls.forEach(u => URL.revokeObjectURL(u)); predUrls = []; const map = new Map(), data = JSON.parse(bj), model = JSON.parse(mj), need = new Set();
+  JSON.stringify(data, (k, v) => { if (typeof v === 'string' && v.startsWith('tex/')) need.add(v); return v; });
+  await Promise.all([...need].map(async p => { const f = await S.src.file('site/' + p); if (f) { const u = URL.createObjectURL(f); predUrls.push(u); map.set(p, u); } }));
+  return { data, model, url: p => map.get(p) || '' };
+};
+let predLoaded = false;
+function showPred(force) { if (!predLoaded || force) { $('#predFrame').src = 'prediction/index.html?' + Date.now(); predLoaded = true; } }
 $('#bStatsSave').onclick = async () => { if (!R) return; const files = [['web_blocks.csv', toCSV(R.d)], ['web_cracks.csv', toCSV(R.cracks)], ['web_effects.csv', toCSV(R.E)], ['web_models.json', JSON.stringify(R.M ? Object.fromEntries(Object.entries(R.M).map(([k, m]) => [k, { feats: m.feats, logo_mae: m.logo_mae, baseline_mae: m.baseline_mae, model: m.model }])) : {}, null, 1)]];
   for (const [n, txt] of files) await S.src.write('analysis/results/' + n, txt); toast(t('Saved stats')); };
 $('#glossBody').hidden = localStorage.getItem('bw-gloss') === 'hidden';
@@ -370,6 +395,7 @@ addEventListener('resize', () => { if (tab === 'stats' || tab === 'visual') { cl
 /* ---------------- language ---------------- */
 $$('[data-i]').forEach(el => el.dataset.k = el.textContent.trim());
 function applyLang() {
+  showLoaded();
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   $$('[data-i]').forEach(el => el.textContent = t(el.dataset.k)); $('#notes').placeholder = t('Notes'); $('#calX').placeholder = t('across mm'); $('#calY').placeholder = t('along mm');
   $('#help').innerHTML = HELP[lang]; $('#startText').textContent = t('start_text'); $('#ro').textContent = t('read_only');
@@ -379,5 +405,5 @@ function applyLang() {
   ['#vAttr', '#vOut', '#bkMetric', '#gsView', '#gsCol'].forEach(id => { const el = $(id), v = el.value; el.innerHTML = ''; if (v) el.dataset.keep = v; });
   if (S.src) { render(); renderList(); if (S.cur) select(S.cur); markDirty(); scheduleStats(); }
 }
-$('#bLang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('bw-lang', lang); applyLang(); };
+$('#bLang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('bw-lang', lang); applyLang(); try { $('#predFrame').contentWindow?.setLang?.(lang); } catch (e) {} };
 applyLang();

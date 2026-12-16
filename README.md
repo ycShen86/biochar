@@ -32,6 +32,14 @@ Grain features are computed from the before photos in a background worker and ca
 
 After-photo scale = 23.8125 mm / 438 px × caliper factor (median of caliper / photo over faces with caliper readings).
 
+## Updating
+
+Run `python3 tools/stamp.py` before each commit so browsers load the new files instead of cached ones. The version shown at the top right is the time of the last update.
+
+## Prediction tab
+
+The 3D prediction page lives in `prediction/`. It reads `site/blocks.json`, `site/model.json` and `site/tex/` from the opened folder (written by `analysis/build_all.py`), so no data is in this repository.
+
 ## Local run
 
 ```
