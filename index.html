@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biochar review & stats</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%222%22 y=%223%22 width=%2212%22 height=%2210%22 rx=%222%22 fill=%22%23333%22/%3E%3C/svg%3E">
+</head>
+<body>
+<header>
+  <h1 data-i>Biochar review & stats</h1>
+  <nav class="tabs"><button data-tab="review" class="on" data-i>Review</button><button data-tab="stats" data-i>Statistics</button></nav>
+  <button id="bOpen" class="primary" data-i>Open folder</button>
+  <button id="bReopen" hidden></button>
+  <input id="fDir" type="file" webkitdirectory directory multiple hidden>
+  <span id="folderName" class="mut"></span>
+  <span class="sp"></span>
+  <span id="grainState" class="mut"></span>
+  <span id="diskState" class="mut"></span>
+  <span id="prog" class="mut"></span>
+  <button id="bLang">English</button>
+</header>
+<div id="ro" class="banner" hidden></div>
+<section id="start"><div class="card"><p id="startText"></p></div></section>
+<div id="app" data-tab="review" hidden>
+  <div id="review">
+    <nav id="list"></nav>
+    <main id="views">
+      <section class="view" data-side="before">
+        <div class="vbar"><b data-i>Before</b><span class="mut" id="nameB"></span><span class="sp"></span>
+          <button data-tool="edit" class="on" data-i>Edit</button><button data-act="rl" title="⟲ 90°">⟲</button><button data-act="rr" title="⟳ 90°">⟳</button><button data-act="rg" data-i>Grain vertical</button><button data-act="fit" data-i>Fit</button><button data-act="reset" data-i>Reset to auto</button></div>
+        <div class="cv"><canvas></canvas><div class="msg">—</div></div>
+      </section>
+      <section class="view" data-side="after">
+        <div class="vbar"><b data-i>After</b><span class="mut" id="nameA"></span><span class="sp"></span>
+          <button data-tool="edit" class="on" data-i>Edit</button><button data-tool="crack" data-i>Draw crack</button><button data-tool="erase" data-i>Erase crack</button><button data-act="merge" data-i>Merge cracks</button><button data-act="rl" title="⟲ 90°">⟲</button><button data-act="rr" title="⟳ 90°">⟳</button><button data-act="rg" data-i>Grain vertical</button><button data-act="fit" data-i>Fit</button><button data-act="reset" data-i>Reset to auto</button></div>
+        <div class="cv"><canvas></canvas><div class="msg">—</div></div>
+      </section>
+    </main>
+    <aside id="side">
+      <div class="row"><button id="bPrev">◀</button><b id="cur">—</b><button id="bNext">▶</button></div>
+      <h3 data-i>Deformation (live)</h3><table class="m" id="tm"></table>
+      <h3 data-i>Cracks</h3><table class="m" id="tc"></table>
+      <h3 data-i>Scale</h3><table class="m" id="ts"></table>
+      <h3 data-i>Caliper check (optional)</h3>
+      <div class="row"><input id="calX" type="number" step="0.1" min="0"><input id="calY" type="number" step="0.1" min="0"></div>
+      <div class="help" id="calOut"></div>
+      <h3 data-i>Review</h3>
+      <label class="ck"><input type="checkbox" data-flag="outline"> <span data-i>Outlines checked</span></label>
+      <label class="ck"><input type="checkbox" data-flag="scale"> <span data-i>Tape and grain checked</span></label>
+      <label class="ck"><input type="checkbox" data-flag="cracks"> <span data-i>Cracks complete</span></label>
+      <label class="ck"><input type="checkbox" data-flag="problem"> <span data-i>Problem with this sample</span></label>
+      <label class="ck"><input type="checkbox" data-flag="swap"> <span data-i>Face F/B may be swapped</span></label>
+      <textarea id="notes"></textarea>
+      <button id="bRev" class="primary wide" data-i>Mark reviewed ✓</button>
+      <div class="row"><button id="bDlJson" data-i>Download JSON</button><button id="bDlCsv" data-i>Download CSV</button></div>
+      <h3 data-i>How to edit</h3><div class="help" id="help"></div>
+    </aside>
+  </div>
+  <div id="stats">
+    <div class="filters">
+      <label class="ck"><input type="checkbox" id="incEdited"> <span data-i>Include faces marked edited (not only reviewed)</span></label>
+      <label><span data-i>Crack merge: gap</span> <input id="cGap" type="number" step="0.5" min="0" value="2"> mm</label>
+      <label><span data-i>angle</span> <input id="cAng" type="number" step="5" min="0" value="30">°</label>
+      <label><span data-i>touch</span> <input id="cTouch" type="number" step="0.5" min="0" value="1"> mm</label>
+      <span class="sp"></span><button id="bStatsSave" data-i>Save stats to folder</button>
+    </div>
+    <div id="tiles" class="tiles"></div>
+    <p id="statsNote" class="mut"></p>
+    <p class="mut small" data-i>click a dot to open that block in the review tab</p>
+    <div class="grid">
+      <section class="card"><h2 data-i>Size vs shrinkage</h2><div id="cShrink" class="plot"></div><div id="lShrink"></div></section>
+      <section class="card"><h2 data-i>Size vs cracks</h2><div id="cCrack" class="plot"></div><div id="lCrack"></div></section>
+      <section class="card"><h2 data-i>Crack direction by size</h2><div id="cDir" class="plot"></div><div id="lDir"></div></section>
+      <section class="card"><h2 data-i>Model error (leave one section out)</h2><div id="cModel" class="plot"></div><button class="tog" data-for="#tModel"></button><div id="tModel" hidden></div></section>
+      <section class="card"><h2><span data-i>Predicted vs measured</span> <select id="selTarget"></select></h2><div id="cPred" class="plot"></div></section>
+      <section class="card"><h2><span data-i>Grain effects (size-adjusted)</span> <select id="selOutcome"></select></h2><div id="cEff" class="plot"></div><button class="tog" data-for="#tEff"></button><div id="tEff" hidden></div></section>
+      <section class="card wide"><h2 data-i>Block table</h2><button class="tog" data-for="#tBlocks"></button><div id="tBlocks" hidden></div></section>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
