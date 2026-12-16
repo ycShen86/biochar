@@ -228,7 +228,7 @@ $$('[data-i]').forEach(el => el.dataset.k = el.textContent.trim());
 function applyLang() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   $$('[data-i]').forEach(el => el.textContent = t(el.dataset.k)); $('#notes').placeholder = t('Notes'); $('#calX').placeholder = t('across mm'); $('#calY').placeholder = t('along mm');
-  $('#bLang').textContent = lang === 'zh' ? 'English' : '中文'; $('#help').innerHTML = HELP[lang]; $('#startText').textContent = t('start_text'); $('#ro').textContent = t('read_only');
+  $('#help').innerHTML = HELP[lang]; $('#startText').textContent = t('start_text'); $('#ro').textContent = t('read_only');
   $$('.tog').forEach(b => b.textContent = $(b.dataset.for).hidden ? t('Show table') : t('Hide table'));
   ['#selOutcome', '#selTarget'].forEach(id => { const s = $(id), v = s.value; s.innerHTML = ''; (id === '#selOutcome' ? OUTCOMES : TARGETS).forEach(([k, lab]) => s.add(new Option(L(lab), k))); if (v) s.value = v; });
   if (S.src) { render(); renderList(); if (S.cur) select(S.cur); statsDirty = true; scheduleStats(); }
