@@ -64,7 +64,7 @@
       <label><span data-i>Crack merge: gap</span> <input id="cGap" type="number" step="0.5" min="0" value="2"> mm</label>
       <label><span data-i>angle</span> <input id="cAng" type="number" step="5" min="0" value="30">°</label>
       <label><span data-i>touch</span> <input id="cTouch" type="number" step="0.5" min="0" value="1"> mm</label>
-      <span class="sp"></span><button id="bStatsSave" data-i>Save stats to folder</button>
+      <span class="sp"></span><button class="bReload" title="Re-read annotations and photos from the folder"><span data-i>Reload data</span></button><button id="bStatsSave" data-i>Save stats to folder</button>
     </div>
     <div id="tiles" class="tiles"></div>
     <section class="card wide gloss"><h2><span data-i>What the terms mean</span> <button id="bGloss" class="tog"></button></h2><div id="glossBody"></div></section>
@@ -84,6 +84,7 @@
     <div class="filters">
       <label><span data-i>Section</span> <select id="vSec"></select></label>
       <label><span data-i>Face</span> <select id="vFace"><option>F</option><option>B</option></select></label>
+      <span class="sp"></span><button class="bReload" title="Re-read annotations and photos from the folder"><span data-i>Reload data</span></button>
     </div>
     <section class="card vcard"><div class="vhead"><div class="kick" data-i>Size vs shrinkage</div><div class="hl" id="hlShrink"></div><div class="sub" id="sbShrink"></div></div>
       <div class="vdemo"><canvas id="vdShrink"></canvas><p class="cap" id="vxShrink"></p></div><div class="vchart"><div id="vShrink" class="plot"></div><div id="vlShrink"></div></div></section>

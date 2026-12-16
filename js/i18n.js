@@ -1,4 +1,5 @@
 export const ZH = {
+  'Reload data': '刷新数据', 'Data reloaded': '数据已刷新',
   'Grain space': '纹理空间',
   'View': '视图',
   'Picture': '图片',

@@ -21,7 +21,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200); }
 
 /* ---------------- opening a folder ---------------- */
-async function openSource(src) {
+async function openSource(src, keep = null) {
   S.src = src; S.photos.clear();
   for (const [dirName, tag] of await photoDirs(src)) for (const f of await src.list(dirName)) if (!f.dir && /\.(jpe?g|png)$/i.test(f.name)) S.photos.set(tag + '/' + f.name, dirName + '/' + f.name);
   try { S.auto = JSON.parse(await src.text('auto_annotations.json') || 'null'); } catch (e) { S.auto = null; }
@@ -34,7 +34,7 @@ async function openSource(src) {
   S.ann = {}; for (const k of S.keys) { const a = saved[k] ? { ...freshAnn(k), ...saved[k] } : freshAnn(k); delete a.metrics; S.ann[k] = a; }
   S.cf = caliperFactor(S.ann);
   $('#folderName').textContent = src.name || ''; $('#ro').hidden = src.writable; $('#start').hidden = true; $('#app').hidden = false;
-  renderList(); if (S.keys.length) await select(S.keys[0]);
+  renderList(); if (S.keys.length) await select(keep && S.keys.includes(keep) ? keep : S.keys[0]);
   toast(`${t('Loaded')}: ${S.keys.length} ${t('faces')}`); markDirty(); if (tab === 'stats') renderStats(); scheduleGrain();
 }
 async function photoDirs(src) { const top = await src.list(''), out = []; for (const e of top) if (e.dir && /BEFORE/i.test(e.name)) out.push([e.name, 'before']); else if (e.dir && /AFTER/i.test(e.name)) out.push([e.name, 'after']); return out; }
@@ -61,7 +61,7 @@ $('#fDir').onchange = async e => { if (e.target.files.length) await openSource(n
 
 /* ---------------- saving ---------------- */
 let saveT = null;
-function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); }
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; saveNow(); }, 600); }
 async function saveNow() {
   if (!S.src || !S.keys.length) return;
   const rows = S.keys.map(k => faceMetrics(S.ann[k], S.cf).row), out = { version: 2, saved: new Date().toLocaleString(), tape_mm: TAPE_MM, across_mm: ACROSS_MM, mm_per_px_fixed: MMPX_FIXED, caliper_factor: S.cf.f, samples: {} };
@@ -353,6 +353,13 @@ function renderVisual() {
   $('#vxShrink').textContent = zh ? '虚线 = 烧前尺寸' : 'Dashed = size before charring'; $('#vxCrack').textContent = ''; $('#vxDir').textContent = '';
   drawDemos(); drawGrainSpace(); blocks.render();
 }
+async function reloadData() {
+  if (!S.src) return; if (saveT) { clearTimeout(saveT); saveT = null; await saveNow(); }
+  const keepTab = tab; await openSource(S.src, S.cur); markDirty(); blocks.tex.clear();
+  if (keepTab === 'stats') renderStats(); else if (keepTab === 'visual') renderVisual();
+  toast(`${t('Data reloaded')}: ${S.keys.length} ${t('faces')}`);
+}
+$$('.bReload').forEach(b => b.onclick = reloadData);
 $('#bStatsSave').onclick = async () => { if (!R) return; const files = [['web_blocks.csv', toCSV(R.d)], ['web_cracks.csv', toCSV(R.cracks)], ['web_effects.csv', toCSV(R.E)], ['web_models.json', JSON.stringify(R.M ? Object.fromEntries(Object.entries(R.M).map(([k, m]) => [k, { feats: m.feats, logo_mae: m.logo_mae, baseline_mae: m.baseline_mae, model: m.model }])) : {}, null, 1)]];
   for (const [n, txt] of files) await S.src.write('analysis/results/' + n, txt); toast(t('Saved stats')); };
 $('#glossBody').hidden = localStorage.getItem('bw-gloss') === 'hidden';
