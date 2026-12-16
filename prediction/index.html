@@ -7,7 +7,7 @@
 <style>
   :root { color-scheme: light; --bg:#f4f2ee; --panel:rgba(255,255,255,.93); --ink:#26231f; --mute:#6f685f; --line:#dcd6cd; --acc:#2f6fdb; --warn:#b45309; --ok:#0a7d32; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 -apple-system, "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif; overflow:hidden; }
-  #c { position:fixed; inset:0; display:block; }
+  #c { position:fixed; inset:0; display:block; width:100vw; height:100vh; }
   .panel { position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:12px; backdrop-filter: blur(6px); box-shadow:0 2px 12px rgba(0,0,0,.08); }
   #ctrl { top:14px; left:14px; padding:14px 16px; width:min(380px, calc(100vw - 28px)); box-sizing:border-box; max-height:calc(100vh - 28px); overflow:auto; }
   h1 { font-size:17px; margin:0 0 4px; }
@@ -142,7 +142,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216141042';
+import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216142424';
 
 const T = {
   en: { title:'Charred red oak: before → after', sub:'Each block is built from its real outline. Top = front photo, bottom = back photo. Columns: size small → large. Rows: cutting section A–F, or sorted by a grain metric.',
