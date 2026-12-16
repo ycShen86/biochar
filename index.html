@@ -72,7 +72,7 @@
     <p class="mut small" data-i>click a dot to open that block in the review tab</p>
     <div class="grid">
       <section class="card"><h2 data-i>Size vs shrinkage</h2><div id="cShrink" class="plot"></div><div id="lShrink"></div></section>
-      <section class="card"><h2 data-i>Size vs cracks</h2><div id="cCrack" class="plot"></div><div id="lCrack"></div></section>
+      <section class="card"><h2><span data-i>Size vs cracks</span> <select id="sCrackM"><option value="crack_mm" data-i>Total crack length (mm)</option><option value="cracks" data-i>Cracks per block</option></select></h2><div id="cCrack" class="plot"></div><div id="lCrack"></div></section>
       <section class="card"><h2 data-i>Crack direction by size</h2><div id="cDir" class="plot"></div><div id="lDir"></div></section>
       <section class="card"><h2 data-i>Model error (leave one section out)</h2><div id="cModel" class="plot"></div><button class="tog" data-for="#tModel"></button><div id="tModel" hidden></div></section>
       <section class="card"><h2><span data-i>Predicted vs measured</span> <select id="selTarget"></select></h2><div id="cPred" class="plot"></div></section>
@@ -89,7 +89,7 @@
     <section class="card vcard"><div class="vhead"><div class="kick" data-i>Size vs shrinkage</div><div class="hl" id="hlShrink"></div><div class="sub" id="sbShrink"></div></div>
       <div class="vdemo"><canvas id="vdShrink"></canvas><p class="cap" id="vxShrink"></p></div><div class="vchart"><div id="vShrink" class="plot"></div><div id="vlShrink"></div></div></section>
     <section class="card vcard"><div class="vhead"><div class="kick" data-i>Size vs cracks</div><div class="hl" id="hlCrack"></div><div class="sub" id="sbCrack"></div></div>
-      <div class="vdemo"><canvas id="vdCrack"></canvas><p class="cap" id="vxCrack"></p></div><div class="vchart"><div id="vCrack" class="plot"></div><div id="vlCrack"></div></div></section>
+      <div class="vdemo"><canvas id="vdCrack"></canvas><p class="cap" id="vxCrack"></p></div><div class="vchart"><div class="bfilters"><select id="vCrackM"><option value="crack_mm" data-i>Total crack length (mm)</option><option value="cracks" data-i>Cracks per block</option></select></div><div id="vCrack" class="plot"></div><div id="vlCrack"></div></div></section>
     <section class="card vcard"><div class="vhead"><div class="kick" data-i>Crack direction by size</div><div class="hl" id="hlDir"></div><div class="sub" id="sbDir"></div></div>
       <div class="vdemo"><canvas id="vdDir"></canvas><p class="cap" id="vxDir"></p></div><div class="vchart"><div id="vDir" class="plot"></div><div id="vlDir"></div></div></section>
     <section class="card vcard"><div class="vhead"><div class="kick" data-i>Grain effects (size-adjusted)</div><div class="hl" id="hlEff"></div><div class="sub" id="sbEff"></div></div>

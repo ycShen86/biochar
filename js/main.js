@@ -168,8 +168,8 @@ const getR = () => { if (rDirty || !R) { R = compute(); rDirty = false; } return
 const crackOpt = () => ({ gap: +$('#cGap').value || CRACK_DEFAULTS.gap, angle: +$('#cAng').value || CRACK_DEFAULTS.angle, touch: +$('#cTouch').value || CRACK_DEFAULTS.touch });
 function scheduleStats() { if (tab !== 'stats' && tab !== 'visual') return; clearTimeout(statsT); statsT = setTimeout(() => tab === 'stats' ? renderStats() : renderVisual(), 700); }
 $$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
-['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget'].forEach(id => $(id).addEventListener('change', () => { markDirty(); renderStats(); }));
-['#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric', '#gsView', '#gsCol', '#gsPic', '#gsBound'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
+['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget', '#sCrackM'].forEach(id => $(id).addEventListener('change', () => { markDirty(); renderStats(); }));
+['#vCrackM', '#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric', '#gsView', '#gsCol', '#gsPic', '#gsBound'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
 function compute() {
   const ok = new Set($('#incEdited').checked ? ['reviewed', 'edited'] : ['reviewed']), opt = crackOpt(), labs = [...new Set(S.keys.map(k => k.split('_')[0]))], blocks = [];
   for (const l of labs) { const F = S.ann[l + '_F'], B = S.ann[l + '_B']; if (!F || !B || !ok.has(F.status) || !ok.has(B.status)) continue;
@@ -187,7 +187,7 @@ function renderStats() {
   $('#tiles').innerHTML = [[t('Blocks measured'), d.length], [t('Faces reviewed'), `${faces} / ${S.keys.length}`], [t('Caliper factor'), `${S.cf.f.toFixed(3)} <small>n=${S.cf.n}</small>`], [t('Grain features'), `${R.nF} / ${d.length}`]]
     .map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   $('#statsNote').textContent = !d.length ? t('no_blocks') : R.nF < d.length ? t('waiting_grain') : '';
-  drawShrink($('#cShrink'), $('#lShrink'), d, goto); drawCrack($('#cCrack'), $('#lCrack'), d, goto); drawDir($('#cDir'), $('#lDir'), d);
+  drawShrink($('#cShrink'), $('#lShrink'), d, goto); drawCrack($('#cCrack'), $('#lCrack'), d, goto, false, $('#sCrackM').value || 'crack_mm'); drawDir($('#cDir'), $('#lDir'), d);
   // 4. models
   if (M) {
     hbars($('#cModel'), TARGETS.map(([k, lab, unit]) => { const m = M[k], v = 1 - m.logo_mae/m.baseline_mae; return { name: L(lab), v,
@@ -217,11 +217,12 @@ function drawShrink(host, leg, d, onClick, compact) {
   if (compact) { leg.innerHTML = legend([{ name: t('Across-grain shrinkage') }, { name: t('Along-grain shrinkage') }]); return fits; }
   leg.innerHTML = legend([{ name: t('Across-grain shrinkage') }, { name: t('Along-grain shrinkage') }]) + `<p class="cap">${[t('Across-grain shrinkage'), t('Along-grain shrinkage')].map((n, i) => fits[i] ? `${n}: ${fits[i].b.toFixed(2)} %/${perIn()} [95% CI ${fits[i].b_lo.toFixed(2)}, ${fits[i].b_hi.toFixed(2)}], R² = ${fits[i].r2.toFixed(2)}, p ${pfmt(fits[i].p)}` : '').join('<br>')}</p>`; return fits;
 }
-function drawCrack(host, leg, d, onClick, compact) {
-  const f2 = scatterFit(host, { xLabel: t('Block size (in)'), yLabel: t('Total crack length (mm)'), onClick: p => onClick(p.label), xFmt: v => v + '″', yZero: true,
-    series: [{ name: t('Total crack length (mm)'), points: d.map(r => ({ x: r.size, y: r.crack_mm, label: r.label, j: jit(r), extra: `${t('Cracks per block')}: ${r.cracks}` })) }] });
+function drawCrack(host, leg, d, onClick, compact, metric = 'crack_mm') {
+  const cnt = metric === 'cracks', yl = cnt ? t('Cracks per block') : t('Total crack length (mm)');
+  const f2 = scatterFit(host, { xLabel: t('Block size (in)'), yLabel: yl, onClick: p => onClick(p.label), xFmt: v => v + '″', yZero: true,
+    series: [{ name: yl, points: d.map(r => ({ x: r.size, y: r[metric], label: r.label, j: jit(r), extra: cnt ? `${t('Total crack length (mm)')}: ${r.crack_mm.toFixed(0)}` : `${t('Cracks per block')}: ${r.cracks}` })) }] });
   if (compact) { leg.innerHTML = ''; return f2; }
-  leg.innerHTML = f2[0] ? `<p class="cap">${f2[0].b.toFixed(1)} mm/${perIn()} [95% CI ${f2[0].b_lo.toFixed(1)}, ${f2[0].b_hi.toFixed(1)}], R² = ${f2[0].r2.toFixed(2)}, p ${pfmt(f2[0].p)}</p>` : ''; return f2;
+  leg.innerHTML = f2[0] ? `<p class="cap">${f2[0].b.toFixed(cnt ? 2 : 1)} ${cnt ? '' : 'mm'}/${perIn()} [95% CI ${f2[0].b_lo.toFixed(cnt ? 2 : 1)}, ${f2[0].b_hi.toFixed(cnt ? 2 : 1)}], R² = ${f2[0].r2.toFixed(2)}, p ${pfmt(f2[0].p)}</p>` : ''; return f2;
 }
 function drawDir(host, leg, d) {
   const sizes = [...new Set(d.map(r => r.size))].sort((a, b) => a - b), dirs = ['along', 'across', 'oblique'], cnt = (s, dir) => d.filter(r => r.size === s).reduce((a, r) => a + r['n_' + dir], 0);
@@ -336,12 +337,13 @@ function renderVisual() {
   const va = $('#vAttr'), vo = $('#vOut'), bm = $('#bkMetric');
   fill(va, ATTRS.map(a => [a.key, L(a.desc)]), 'dense'); fill(vo, OUTCOMES.map(([k, lab]) => [k, L(lab)]), 'shrink_across'); fill(bm, METRICS.map(([k, n]) => [k, t(n)]), 'across');
   const pick = lab => { $('#vSec').value = lab[0]; drawDemos(); };
-  const fs = drawShrink($('#vShrink'), $('#vlShrink'), d, pick, true), fc = drawCrack($('#vCrack'), $('#vlCrack'), d, pick, true); drawDir($('#vDir'), $('#vlDir'), d); drawEff($('#vEff'), R.E, vo.value || 'shrink_across');
+  const fs = drawShrink($('#vShrink'), $('#vlShrink'), d, pick, true), cm = $('#vCrackM').value || 'crack_mm', fc = drawCrack($('#vCrack'), $('#vlCrack'), d, pick, true, cm); drawDir($('#vDir'), $('#vlDir'), d); drawEff($('#vEff'), R.E, vo.value || 'shrink_across');
   const zh = lang === 'zh', hl = (id, h, sb) => { $('#hl' + id).textContent = h; $('#sb' + id).textContent = sb; };
   if (fs[0]) hl('Shrink', fs[0].b < 0 ? (zh ? '木块越大，收缩越小' : 'Bigger blocks shrink less') : (zh ? '木块越大，收缩越大' : 'Bigger blocks shrink more'),
     zh ? `每长 1 英寸：横纹 ${fs[0].b.toFixed(1)}%，顺纹 ${fs[1].b.toFixed(1)}%` : `Per extra inch: ${fs[0].b.toFixed(1)}% across, ${fs[1].b.toFixed(1)}% along the grain`);
   if (fc[0]) hl('Crack', fc[0].b > 0 ? (zh ? '木块越大，裂纹越多' : 'Bigger blocks crack more') : (zh ? '木块越大，裂纹越少' : 'Bigger blocks crack less'),
-    zh ? `每长 1 英寸，裂纹多约 ${fc[0].b.toFixed(0)} mm${fc[0].r2 < 0.3 ? '，但块与块差别很大' : ''}` : `About ${fc[0].b.toFixed(0)} mm more crack per extra inch${fc[0].r2 < 0.3 ? ', but blocks vary a lot' : ''}`);
+    cm === 'cracks' ? (zh ? `每长 1 英寸，多约 ${fc[0].b.toFixed(1)} 条裂纹${fc[0].r2 < 0.3 ? '，但块与块差别很大' : ''}` : `About ${fc[0].b.toFixed(1)} more cracks per extra inch${fc[0].r2 < 0.3 ? ', but blocks vary a lot' : ''}`)
+    : (zh ? `每长 1 英寸，裂纹总长多约 ${fc[0].b.toFixed(0)} mm${fc[0].r2 < 0.3 ? '，但块与块差别很大' : ''}` : `About ${fc[0].b.toFixed(0)} mm more crack per extra inch${fc[0].r2 < 0.3 ? ', but blocks vary a lot' : ''}`));
   const tot = ['along', 'across', 'oblique'].map(k => d.reduce((a, r) => a + r['n_' + k], 0)), all = tot.reduce((a, b) => a + b, 0), top = tot.indexOf(Math.max(...tot)), dn = [t('along'), t('across'), t('oblique')];
   if (all) hl('Dir', zh ? `大多数裂纹是${['沿纹', '横纹', '斜向'][top]}的` : `Most cracks run ${['along', 'across', 'oblique to'][top]} the grain`, zh ? `${(tot[top]/all*100).toFixed(0)}% 的裂纹（${all} 条中的 ${tot[top]} 条）` : `${(tot[top]/all*100).toFixed(0)}% of ${all} cracks`);
   const oc = vo.value || 'shrink_across', es = R.E.filter(e => e.outcome === oc && finite(e.p)), sig = es.filter(e => e.p < 0.05), ocn = L(OUTCOMES.find(o => o[0] === oc)[1]);
