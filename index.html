@@ -84,12 +84,25 @@
     <div class="filters">
       <label><span data-i>Section</span> <select id="vSec"></select></label>
       <label><span data-i>Face</span> <select id="vFace"><option>F</option><option>B</option></select></label>
-      <span class="mut small" data-i>Blocks on the left are the real photos at true scale. Click a dot to switch section; click a block to edit it.</span>
     </div>
-    <section class="card vcard"><div class="vdemo"><h2 data-i>Size vs shrinkage</h2><canvas id="vdShrink"></canvas><p class="cap" id="vxShrink"></p></div><div class="vchart"><h2>&nbsp;</h2><div id="vShrink" class="plot"></div><div id="vlShrink"></div></div></section>
-    <section class="card vcard"><div class="vdemo"><h2 data-i>Size vs cracks</h2><canvas id="vdCrack"></canvas><p class="cap" id="vxCrack"></p></div><div class="vchart"><h2>&nbsp;</h2><div id="vCrack" class="plot"></div><div id="vlCrack"></div></div></section>
-    <section class="card vcard"><div class="vdemo"><h2 data-i>Crack direction by size</h2><canvas id="vdDir"></canvas><p class="cap" id="vxDir"></p></div><div class="vchart"><h2>&nbsp;</h2><div id="vDir" class="plot"></div><div id="vlDir"></div></div></section>
-    <section class="card vcard"><div class="vdemo"><h2><span data-i>Grain effects (size-adjusted)</span> <select id="vAttr"></select></h2><canvas id="vdEff"></canvas><p class="cap" id="vxEff"></p></div><div class="vchart"><h2><select id="vOut"></select></h2><div id="vEff" class="plot"></div></div></section>
+    <section class="card vcard"><div class="vhead"><div class="kick" data-i>Size vs shrinkage</div><div class="hl" id="hlShrink"></div><div class="sub" id="sbShrink"></div></div>
+      <div class="vdemo"><canvas id="vdShrink"></canvas><p class="cap" id="vxShrink"></p></div><div class="vchart"><div id="vShrink" class="plot"></div><div id="vlShrink"></div></div></section>
+    <section class="card vcard"><div class="vhead"><div class="kick" data-i>Size vs cracks</div><div class="hl" id="hlCrack"></div><div class="sub" id="sbCrack"></div></div>
+      <div class="vdemo"><canvas id="vdCrack"></canvas><p class="cap" id="vxCrack"></p></div><div class="vchart"><div id="vCrack" class="plot"></div><div id="vlCrack"></div></div></section>
+    <section class="card vcard"><div class="vhead"><div class="kick" data-i>Crack direction by size</div><div class="hl" id="hlDir"></div><div class="sub" id="sbDir"></div></div>
+      <div class="vdemo"><canvas id="vdDir"></canvas><p class="cap" id="vxDir"></p></div><div class="vchart"><div id="vDir" class="plot"></div><div id="vlDir"></div></div></section>
+    <section class="card vcard"><div class="vhead"><div class="kick" data-i>Grain effects (size-adjusted)</div><div class="hl" id="hlEff"></div><div class="sub" id="sbEff"></div></div>
+      <div class="vdemo"><div class="bfilters"><select id="vAttr"></select></div><canvas id="vdEff"></canvas><p class="cap" id="vxEff"></p></div><div class="vchart"><div class="bfilters"><select id="vOut"></select></div><div id="vEff" class="plot"></div></div></section>
+    <section class="card vcard gs"><div class="vhead"><div class="kick" data-i>Grain space</div><div class="hl" id="hlGs"></div><div class="sub" id="sbGs"></div></div>
+      <div class="vdemo">
+        <div class="bfilters">
+          <select id="gsView"></select>
+          <select id="gsCol"></select>
+          <select id="gsPic"><option value="before" data-i>Before</option><option value="after" data-i>After</option></select>
+          <label class="ck"><input type="checkbox" id="gsBound" checked> <span data-i>Category boundaries</span></label>
+        </div>
+        <canvas id="gsCv"></canvas><p class="cap" id="gsCap"></p></div>
+      <div class="vchart"><div id="gsLegend" class="blegend"></div><div id="gsGroups"></div></div></section>
     <section class="card" id="blocksCard"><h2 data-i>All blocks</h2>
       <div class="bfilters">
         <label><span data-i>Face</span> <select id="bkFace"><option>F</option><option>B</option></select></label>

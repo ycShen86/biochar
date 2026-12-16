@@ -85,3 +85,13 @@ table.tt{border-collapse:collapse;font-variant-numeric:tabular-nums;margin:4px 0
 .gterm{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fcfcfd}
 .gterm svg{display:block;margin:0 auto 4px;max-width:180px}
 .gterm h4{margin:2px 0 4px;font-size:13.5px}.gterm p{margin:3px 0;font-size:12.5px;line-height:1.45;color:#333}.gterm p b{color:var(--mut);font-weight:600}
+#gsCv{cursor:pointer}.gs .bfilters select{max-width:260px}
+.gsg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.gsq{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.gsq h4{margin:0 0 2px;font-size:13px}.gsq .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}.gsq .n{color:var(--mut);font-size:12px}
+.gsq i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.vcard{row-gap:6px}.vhead{grid-column:1/-1}
+.kick{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.hl{font-size:24px;font-weight:650;line-height:1.25;margin-top:2px}.sub{font-size:15px;color:#444;margin-top:2px;font-variant-numeric:tabular-nums}
+.vdemo .cap:empty,.vchart .cap:empty{display:none}
+#visual .cap{font-size:12px}
+.gsq .v{font-size:28px}.gsq h4{font-size:14px}

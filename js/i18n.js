@@ -1,4 +1,11 @@
 export const ZH = {
+  'Grain space': '纹理空间',
+  'View': '视图',
+  'Picture': '图片',
+  'Category boundaries': '分类界限',
+  'Group averages in this view': '本视图中各组平均',
+  'Ring density': '年轮密度',
+  'Fibre slope': '纤维斜度',
   'Visualize': '可视化',
   'Section': '段',
   'Face': '面',

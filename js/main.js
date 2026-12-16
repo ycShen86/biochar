@@ -4,7 +4,7 @@ import { CRACK_DEFAULTS, faceCracks } from './cracks.js';
 import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg } from './stats.js';
 import { blockFeatures } from './grain.js';
 import { View } from './review.js';
-import { scatterFit, forest, stacked, predActual, hbars, legend, COL } from './charts.js';
+import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip } from './charts.js';
 import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js';
 import { glossaryHtml } from './glossary.js';
 import { ACROSS_MM as ACR } from './geom.js';
@@ -169,7 +169,7 @@ const crackOpt = () => ({ gap: +$('#cGap').value || CRACK_DEFAULTS.gap, angle: +
 function scheduleStats() { if (tab !== 'stats' && tab !== 'visual') return; clearTimeout(statsT); statsT = setTimeout(() => tab === 'stats' ? renderStats() : renderVisual(), 700); }
 $$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
 ['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget'].forEach(id => $(id).addEventListener('change', () => { markDirty(); renderStats(); }));
-['#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
+['#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric', '#gsView', '#gsCol', '#gsPic', '#gsBound'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
 function compute() {
   const ok = new Set($('#incEdited').checked ? ['reviewed', 'edited'] : ['reviewed']), opt = crackOpt(), labs = [...new Set(S.keys.map(k => k.split('_')[0]))], blocks = [];
   for (const l of labs) { const F = S.ann[l + '_F'], B = S.ann[l + '_B']; if (!F || !B || !ok.has(F.status) || !ok.has(B.status)) continue;
@@ -211,15 +211,17 @@ function renderStats() {
 
 const jit = r => ((r.section.charCodeAt(0) - 67.5)/6)*0.12, perIn = () => lang === 'zh' ? '英寸' : 'in';
 const pfmt = p => p < 0.001 ? '< 0.001' : '= ' + p.toFixed(3);
-function drawShrink(host, leg, d, onClick) {
+function drawShrink(host, leg, d, onClick, compact) {
   const fits = scatterFit(host, { xLabel: t('Block size (in)'), yLabel: t('Shrinkage (%)'), onClick: p => onClick(p.label), xFmt: v => v + '″',
     series: [{ name: t('Across-grain shrinkage'), points: d.map(r => ({ x: r.size, y: r.shrink_across, label: r.label, j: jit(r) })) }, { name: t('Along-grain shrinkage'), points: d.map(r => ({ x: r.size, y: r.shrink_along, label: r.label, j: jit(r) })) }] });
-  leg.innerHTML = legend([{ name: t('Across-grain shrinkage') }, { name: t('Along-grain shrinkage') }]) + `<p class="cap">${[t('Across-grain shrinkage'), t('Along-grain shrinkage')].map((n, i) => fits[i] ? `${n}: ${fits[i].b.toFixed(2)} %/${perIn()} [95% CI ${fits[i].b_lo.toFixed(2)}, ${fits[i].b_hi.toFixed(2)}], R² = ${fits[i].r2.toFixed(2)}, p ${pfmt(fits[i].p)}` : '').join('<br>')}</p>`;
+  if (compact) { leg.innerHTML = legend([{ name: t('Across-grain shrinkage') }, { name: t('Along-grain shrinkage') }]); return fits; }
+  leg.innerHTML = legend([{ name: t('Across-grain shrinkage') }, { name: t('Along-grain shrinkage') }]) + `<p class="cap">${[t('Across-grain shrinkage'), t('Along-grain shrinkage')].map((n, i) => fits[i] ? `${n}: ${fits[i].b.toFixed(2)} %/${perIn()} [95% CI ${fits[i].b_lo.toFixed(2)}, ${fits[i].b_hi.toFixed(2)}], R² = ${fits[i].r2.toFixed(2)}, p ${pfmt(fits[i].p)}` : '').join('<br>')}</p>`; return fits;
 }
-function drawCrack(host, leg, d, onClick) {
+function drawCrack(host, leg, d, onClick, compact) {
   const f2 = scatterFit(host, { xLabel: t('Block size (in)'), yLabel: t('Total crack length (mm)'), onClick: p => onClick(p.label), xFmt: v => v + '″', yZero: true,
     series: [{ name: t('Total crack length (mm)'), points: d.map(r => ({ x: r.size, y: r.crack_mm, label: r.label, j: jit(r), extra: `${t('Cracks per block')}: ${r.cracks}` })) }] });
-  leg.innerHTML = f2[0] ? `<p class="cap">${f2[0].b.toFixed(1)} mm/${perIn()} [95% CI ${f2[0].b_lo.toFixed(1)}, ${f2[0].b_hi.toFixed(1)}], R² = ${f2[0].r2.toFixed(2)}, p ${pfmt(f2[0].p)}</p>` : '';
+  if (compact) { leg.innerHTML = ''; return f2; }
+  leg.innerHTML = f2[0] ? `<p class="cap">${f2[0].b.toFixed(1)} mm/${perIn()} [95% CI ${f2[0].b_lo.toFixed(1)}, ${f2[0].b_hi.toFixed(1)}], R² = ${f2[0].r2.toFixed(2)}, p ${pfmt(f2[0].p)}</p>` : ''; return f2;
 }
 function drawDir(host, leg, d) {
   const sizes = [...new Set(d.map(r => r.size))].sort((a, b) => a - b), dirs = ['along', 'across', 'oblique'], cnt = (s, dir) => d.filter(r => r.size === s).reduce((a, r) => a + r['n_' + dir], 0);
@@ -237,7 +239,7 @@ function drawEff(host, E, oc) {
 const blocks = new Blocks($('#blocksCard'), { get S() { return S; }, t, photoPath, crackOpt: () => crackOpt(), open: k => { $('[data-tab=review]').click(); select(k); } });
 const demoHits = new Map();
 const baseOnTex = blocks.onTex; let demoT = null;
-blocks.onTex = k => { baseOnTex(k); if (tab === 'visual') { clearTimeout(demoT); demoT = setTimeout(drawDemos, 250); } };
+blocks.onTex = k => { baseOnTex(k); if (tab === 'visual') { clearTimeout(demoT); demoT = setTimeout(() => { drawDemos(); drawGrainSpace(); }, 250); } };
 const FEAT_OF = { dense: ['density', '/cm', 2], fslant: ['fibre', '°', 1], curved: ['band_spread', '°', 0], bslant: ['band_tilt', '°', 0] };
 function demoRow(cv, labs, face, kind) {
   const W = cv.parentElement.clientWidth || 600, H = 300, cx = fitCanvas(cv, W, H), hits = []; demoHits.set(cv, hits); if (!labs.length) return;
@@ -269,8 +271,66 @@ function drawDemos() {
   const ex = [g0[0], g0[Math.floor(g0.length/2)], g1[Math.floor(g1.length/2)], g1[0]].filter(Boolean).filter((r, i, arr) => arr.findIndex(q => q.label === r.label) === i);
   demoCap = ex.map(r => `${L(A.names)[r[ak]]} · ${r[fk].toFixed(dg)}${unit}`);
   demoRow($('#vdEff'), ex.map(r => r.label), face, 'eff');
-  $('#vxEff').textContent = ex.length ? (lang === 'zh' ? `烧前照片（已拉正）。左边两块是“${L(A.names)[0]}”组的最小值和中位数，右边两块是“${L(A.names)[1]}”组的中位数和最大值。判定规则：${L(A.desc)}。` : `Before photos, rectified. Left two: lowest and median of “${L(A.names)[0]}”; right two: median and highest of “${L(A.names)[1]}”. Rule: ${L(A.desc)}.`) : t('waiting_grain');
+  $('#vxEff').textContent = ex.length ? `${L(A.names)[0]}  ←  →  ${L(A.names)[1]}` : t('waiting_grain');
 }
+
+/* ---------------- grain space ---------------- */
+const GS_AX = { density: ['density', ['Ring density (/cm)', '年轮密度 (/cm)'], 2.35, 2], fibre: ['fibre', ['Fibre slope (°)', '纤维斜度 (°)'], 4, 1], tilt: ['band_tilt', ['Ring band tilt (°)', '年轮带倾角 (°)'], 8, 0], spread: ['band_spread', ['Ring band spread (°)', '年轮带离散 (°)'], 15, 0] };
+const GS_VIEWS = [['density|tilt', ['Top: density × ring band tilt', '俯视：年轮密度 × 年轮带倾角']], ['density|fibre', ['Front: density × fibre slope', '正视：年轮密度 × 纤维斜度']], ['fibre|tilt', ['Side: fibre slope × ring band tilt', '侧视：纤维斜度 × 年轮带倾角']], ['tilt|spread', ['Ring bands: tilt × spread', '年轮带：倾角 × 离散']]];
+const DIV = { neg: [37, 125, 224], mid: [200, 204, 210], pos: [244, 114, 48] };   // diverging: blue – grey – orange
+const divCol = (v, m) => { if (!finite(v)) return '#c8ccd2'; const u = Math.max(-1, Math.min(1, v/(m || 1))), A = u < 0 ? DIV.neg : DIV.pos, w = Math.abs(u); return `rgb(${DIV.mid.map((c, i) => Math.round(c + (A[i] - c)*w)).join(',')})`; };
+let gsHits = [];
+function drawGrainSpace() {
+  const R = getR(), zh = lang === 'zh', vv = $('#gsView'), vc = $('#gsCol');
+  if (!vv.options.length) { GS_VIEWS.forEach(([k, n]) => vv.add(new Option(L(n), k))); vv.value = vv.dataset.keep || 'density|tilt'; }
+  if (!vc.options.length) { vc.add(new Option(zh ? '不着色（只看纹理）' : 'nothing (grain only)', '')); OUTCOMES.forEach(([k, lab]) => vc.add(new Option(L(lab) + (zh ? '（扣除尺寸）' : ' (size-adjusted)'), k))); vc.value = vc.dataset.keep || ''; }
+  const [ax, ay] = vv.value.split('|').map(k => GS_AX[k]), oc = vc.value, pic = $('#gsPic').value, bound = $('#gsBound').checked;
+  const rows = R.d.filter(r => finite(r[ax[0]]) && finite(r[ay[0]])), cv = $('#gsCv'), W = cv.parentElement.clientWidth || 700, H = Math.round(Math.min(620, W*0.8)), cx = fitCanvas(cv, W, H); gsHits = [];
+  if (!rows.length) { $('#gsCap').textContent = t('waiting_grain'); $('#gsGroups').innerHTML = ''; return; }
+  const m = { l: 52, r: 30, t: 34, b: 46 }, xs = rows.map(r => r[ax[0]]), ys = rows.map(r => r[ay[0]]);
+  // angle axes are long-tailed (a few blocks at 40–80°), so they use a square-root scale
+  const sq = a => a[0] === 'band_tilt' || a[0] === 'band_spread', fx = sq(ax) ? v => Math.sqrt(Math.max(0, v)) : v => v, fy = sq(ay) ? v => Math.sqrt(Math.max(0, v)) : v => v;
+  const pad = (lo, hi, z) => { const d = (hi - lo) || 1; return [z ? Math.max(0, lo - d*0.06) : lo - d*0.1, hi + d*0.1]; };
+  const [x0, x1] = pad(fx(Math.min(...xs, ax[2])), fx(Math.max(...xs, ax[2])), sq(ax)), [y0, y1] = pad(fy(Math.min(...ys, ay[2])), fy(Math.max(...ys, ay[2])), sq(ay));
+  const X = v => m.l + (fx(v) - x0)/(x1 - x0)*(W - m.l - m.r), Y = v => H - m.b - (fy(v) - y0)/(y1 - y0)*(H - m.t - m.b);
+  cx.font = '11.5px -apple-system,Segoe UI,sans-serif'; cx.fillStyle = '#666'; cx.strokeStyle = '#eceef1'; cx.lineWidth = 1;
+  const SQT = [0, 2, 5, 10, 20, 40, 80], tkA = (a, lo, hi) => sq(a) ? SQT.filter(v => Math.sqrt(v) >= lo && Math.sqrt(v) <= hi) : tk(lo, hi);
+  const tk = (lo, hi) => { const st = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20].find(s => (hi - lo)/s <= 7) || 50, out = []; for (let v = Math.ceil(lo/st)*st; v <= hi; v += st) out.push(+v.toFixed(6)); return out; };
+  for (const v of tkA(ax, x0, x1)) { cx.beginPath(); cx.moveTo(X(v), m.t); cx.lineTo(X(v), H - m.b); cx.stroke(); cx.textAlign = 'center'; cx.fillText(v, X(v), H - m.b + 15); }
+  for (const v of tkA(ay, y0, y1)) { cx.beginPath(); cx.moveTo(m.l, Y(v)); cx.lineTo(W - m.r, Y(v)); cx.stroke(); cx.textAlign = 'right'; cx.fillText(v, m.l - 6, Y(v) + 4); }
+  cx.fillStyle = '#191919'; cx.font = '12px -apple-system,Segoe UI,sans-serif'; cx.textAlign = 'center'; cx.fillText(L(ax[1]), (m.l + W - m.r)/2, H - 10);
+  cx.save(); cx.translate(14, (m.t + H - m.b)/2); cx.rotate(-Math.PI/2); cx.fillText(L(ay[1]), 0, 0); cx.restore();
+  const names = k => ({ density: zh ? ['稀', '密'] : ['sparse', 'dense'], fibre: zh ? ['纤维直', '纤维斜'] : ['fibre straight', 'fibre slanted'], band_tilt: zh ? ['带直', '带斜'] : ['bands straight', 'bands slanted'], band_spread: zh ? ['带不弯', '带弯曲'] : ['bands not curved', 'bands curved'] })[k];
+  if (bound) { cx.save(); cx.strokeStyle = '#e05a8a'; cx.setLineDash([6, 4]); cx.lineWidth = 1.3;
+    cx.beginPath(); cx.moveTo(X(ax[2]), m.t); cx.lineTo(X(ax[2]), H - m.b); cx.moveTo(m.l, Y(ay[2])); cx.lineTo(W - m.r, Y(ay[2])); cx.stroke(); cx.restore();
+    cx.fillStyle = '#b0336a'; cx.font = '600 12px -apple-system,Segoe UI,sans-serif';
+    const nx = names(ax[0]), ny = names(ay[0]);
+    cx.textAlign = 'left'; cx.fillText(`${nx[1]} · ${ny[1]}`, X(ax[2]) + 6, m.t - 8); cx.textAlign = 'right'; cx.fillText(`${nx[0]} · ${ny[1]}`, X(ax[2]) - 6, m.t - 8);
+    cx.fillStyle = '#9aa5b1'; cx.font = '11px -apple-system,Segoe UI,sans-serif'; cx.textAlign = 'left'; cx.fillText(`${ax[2]}`, X(ax[2]) + 3, H - m.b - 4); cx.textAlign = 'right'; cx.fillText(`${ay[2]}`, W - m.r, Y(ay[2]) - 4); }
+  const vals = oc ? rows.map(r => r[oc + '_adj']).filter(finite) : [], mx = vals.length ? Math.max(...vals.map(Math.abs)) : 1;
+  const s = Math.min(0.42, (W - m.l - m.r)/1100*0.42*1.6);
+  const order = [...rows].sort((a, b) => a.size - b.size);
+  for (const r of order) { const x = X(r[ax[0]]), y = Y(r[ay[0]]), k = r.label + '_' + ($('#vFace').value || 'F');
+    const along = r.size*25.4, w = ACR*s + 8, h = (pic === "after" ? along*0.95 : along)*s + 8;
+    cx.fillStyle = oc ? divCol(r[oc + '_adj'], mx) : '#fff'; cx.shadowColor = 'rgba(0,0,0,.18)'; cx.shadowBlur = 4; cx.fillRect(x - w/2, y - h/2, w, h); cx.shadowBlur = 0;
+    if (pic === 'after') { cx.fillStyle = '#fff'; cx.fillRect(x - w/2 + 4, y - h/2 + 4, w - 8, h - 8); blocks.drawFace(cx, k, 'after', x, y, s, { cracks: 'plain', crackWidth: 1 }); }
+    else blocks.drawFace(cx, k, 'before', x, y, s);
+    gsHits.push({ x, y, w, h, r, k }); }
+  // legend + group averages (size-adjusted, so 0 = a typical block of the same size)
+  const f1 = v => finite(v) ? (v > 0 ? '+' : '') + v.toFixed(1) : '–';
+  $('#gsLegend').innerHTML = oc ? `<span>${zh ? '比同尺寸平均' : 'vs same-size average'}:</span> ${f1(-mx)} ${[-1, -0.5, 0, 0.5, 1].map(u => `<i style="background:${divCol(u*mx, mx)}"></i>`).join('')} ${f1(mx)}` : '';
+  if (!oc) { $('#gsGroups').innerHTML = `<p class="mut">${zh ? '选一个结果着色来比较各组' : 'Pick a result to colour by'}</p>`; }
+  else { const nx = names(ax[0]), ny = names(ay[0]), q = [[1, 1], [0, 1], [1, 0], [0, 0]];
+    $('#gsGroups').innerHTML = `<div class="gsg">${q.map(([a, b]) => { const g = rows.filter(r => (r[ax[0]] >= ax[2]) === !!a && (r[ay[0]] >= ay[2]) === !!b).map(r => r[oc + '_adj']).filter(finite), mu = g.length ? g.reduce((p, v) => p + v, 0)/g.length : NaN;
+      return `<div class="gsq"><h4><i style="background:${divCol(mu, mx)}"></i>${nx[a]} · ${ny[b]}</h4><div class="v">${f1(mu)}${oc.startsWith('shrink') ? '%' : ''}</div><div class="n">${zh ? '比同尺寸平均' : 'vs same-size avg'} · n = ${g.length}</div></div>`; }).join('')}</div>
+      <p class="cap" hidden>${zh ? `数值是“${L(OUTCOMES.find(o => o[0] === oc)[1])}”减去同尺寸木块的平均值。0 表示和同尺寸的一般木块一样；正数更大，负数更小。样本少的组只能看趋势。` : `Values are ${L(OUTCOMES.find(o => o[0] === oc)[1])} minus the average of blocks of the same size. 0 = like a typical block of that size. Small groups only show a tendency.`}</p>`; }
+  $('#gsCap').textContent = '';
+}
+$('#gsCv').addEventListener('mousemove', e => { const r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = [...gsHits].reverse().find(h => Math.abs(x - h.x) <= h.w/2 && Math.abs(y - h.y) <= h.h/2 + 12);
+  if (!h) { hideTip(); return; } const R0 = h.r, oc = $('#gsCol').value;
+  showTip(e, `<b>${R0.label}</b><br>${t('Ring density')}: ${R0.density.toFixed(2)} /cm<br>${t('Fibre slope')}: ${R0.fibre.toFixed(1)}°<br>${lang === 'zh' ? '年轮带倾角/离散' : 'band tilt / spread'}: ${R0.band_tilt.toFixed(0)}° / ${R0.band_spread.toFixed(0)}°` + (oc ? `<br>${L(OUTCOMES.find(o => o[0] === oc)[1])}: ${finite(R0[oc]) ? R0[oc].toFixed(2) : '–'} (${finite(R0[oc + '_adj']) ? (R0[oc + '_adj'] > 0 ? '+' : '') + R0[oc + '_adj'].toFixed(2) : '–'})` : '')); });
+$('#gsCv').addEventListener('mouseleave', hideTip);
+$('#gsCv').addEventListener('click', e => { const r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = [...gsHits].reverse().find(h => Math.abs(x - h.x) <= h.w/2 && Math.abs(y - h.y) <= h.h/2 + 12); if (h) { hideTip(); $('[data-tab=review]').click(); select(h.k); } });
 function renderVisual() {
   if (!S.src) return; visDirty = false; const R = getR(), d = R.d;
   const vs = $('#vSec'); if (!vs.options.length) for (const s of SECTIONS) vs.add(new Option(s, s));
@@ -278,12 +338,20 @@ function renderVisual() {
   const va = $('#vAttr'), vo = $('#vOut'), bm = $('#bkMetric');
   fill(va, ATTRS.map(a => [a.key, L(a.desc)]), 'dense'); fill(vo, OUTCOMES.map(([k, lab]) => [k, L(lab)]), 'shrink_across'); fill(bm, METRICS.map(([k, n]) => [k, t(n)]), 'across');
   const pick = lab => { $('#vSec').value = lab[0]; drawDemos(); };
-  drawShrink($('#vShrink'), $('#vlShrink'), d, pick); drawCrack($('#vCrack'), $('#vlCrack'), d, pick); drawDir($('#vDir'), $('#vlDir'), d); drawEff($('#vEff'), R.E, vo.value || 'shrink_across');
-  const zh = lang === 'zh', sec = $('#vSec').value, face = $('#vFace').value;
-  $('#vxShrink').textContent = zh ? `${sec} 段 ${face} 面，所有木块同一比例。虚线框是烧前的尺寸，深色是烧后的实际照片。↔ 横纹收缩，↕ 顺纹收缩。` : `Section ${sec}, face ${face}, all at the same scale. Dashed box = size before charring; dark = the after photo. ↔ across-grain, ↕ along-grain shrinkage.`;
-  $('#vxCrack').textContent = zh ? `烧后照片，黄色是标注的裂纹。下方是合并后的裂纹条数 · 总长。` : `After photos with the annotated cracks in yellow. Below: merged crack count · total length.`;
-  $('#vxDir').textContent = zh ? `裂纹按与纹理的夹角着色：蓝 = 沿纹（< 30°），橙 = 横纹（> 60°），绿 = 斜向。纹理在图中是竖直的。` : `Cracks coloured by angle to the grain: blue = along (< 30°), orange = across (> 60°), green = oblique. Grain runs vertically.`;
-  drawDemos(); blocks.render();
+  const fs = drawShrink($('#vShrink'), $('#vlShrink'), d, pick, true), fc = drawCrack($('#vCrack'), $('#vlCrack'), d, pick, true); drawDir($('#vDir'), $('#vlDir'), d); drawEff($('#vEff'), R.E, vo.value || 'shrink_across');
+  const zh = lang === 'zh', hl = (id, h, sb) => { $('#hl' + id).textContent = h; $('#sb' + id).textContent = sb; };
+  if (fs[0]) hl('Shrink', fs[0].b < 0 ? (zh ? '木块越大，收缩越小' : 'Bigger blocks shrink less') : (zh ? '木块越大，收缩越大' : 'Bigger blocks shrink more'),
+    zh ? `每长 1 英寸：横纹 ${fs[0].b.toFixed(1)}%，顺纹 ${fs[1].b.toFixed(1)}%` : `Per extra inch: ${fs[0].b.toFixed(1)}% across, ${fs[1].b.toFixed(1)}% along the grain`);
+  if (fc[0]) hl('Crack', fc[0].b > 0 ? (zh ? '木块越大，裂纹越多' : 'Bigger blocks crack more') : (zh ? '木块越大，裂纹越少' : 'Bigger blocks crack less'),
+    zh ? `每长 1 英寸，裂纹多约 ${fc[0].b.toFixed(0)} mm${fc[0].r2 < 0.3 ? '，但块与块差别很大' : ''}` : `About ${fc[0].b.toFixed(0)} mm more crack per extra inch${fc[0].r2 < 0.3 ? ', but blocks vary a lot' : ''}`);
+  const tot = ['along', 'across', 'oblique'].map(k => d.reduce((a, r) => a + r['n_' + k], 0)), all = tot.reduce((a, b) => a + b, 0), top = tot.indexOf(Math.max(...tot)), dn = [t('along'), t('across'), t('oblique')];
+  if (all) hl('Dir', zh ? `大多数裂纹是${['沿纹', '横纹', '斜向'][top]}的` : `Most cracks run ${['along', 'across', 'oblique to'][top]} the grain`, zh ? `${(tot[top]/all*100).toFixed(0)}% 的裂纹（${all} 条中的 ${tot[top]} 条）` : `${(tot[top]/all*100).toFixed(0)}% of ${all} cracks`);
+  const oc = vo.value || 'shrink_across', es = R.E.filter(e => e.outcome === oc && finite(e.p)), sig = es.filter(e => e.p < 0.05), ocn = L(OUTCOMES.find(o => o[0] === oc)[1]);
+  hl('Eff', !es.length ? (zh ? '纹理特征计算中…' : 'Grain features are being computed…') : sig.length ? (zh ? `${sig.map(e => L(ATTRS.find(a => a.key === e.attribute).names)[1]).join('、')}会改变${ocn}` : `${sig.map(e => L(ATTRS.find(a => a.key === e.attribute).names)[1]).join(', ')} changes ${ocn.toLowerCase()}`) : (zh ? `纹理对${ocn}没有明显影响` : `Grain makes no clear difference to ${ocn.toLowerCase()}`),
+    zh ? '已扣除尺寸的影响；点越靠右，“组 1”越大' : 'Size effect removed; further right = group 1 is higher');
+  hl('Gs', zh ? '每块木块按纹理属性摆放' : 'Every block placed by its grain', zh ? '选一个结果着色，看哪一组偏高或偏低' : 'Colour by a result to see which group runs high or low');
+  $('#vxShrink').textContent = zh ? '虚线 = 烧前尺寸' : 'Dashed = size before charring'; $('#vxCrack').textContent = ''; $('#vxDir').textContent = '';
+  drawDemos(); drawGrainSpace(); blocks.render();
 }
 $('#bStatsSave').onclick = async () => { if (!R) return; const files = [['web_blocks.csv', toCSV(R.d)], ['web_cracks.csv', toCSV(R.cracks)], ['web_effects.csv', toCSV(R.E)], ['web_models.json', JSON.stringify(R.M ? Object.fromEntries(Object.entries(R.M).map(([k, m]) => [k, { feats: m.feats, logo_mae: m.logo_mae, baseline_mae: m.baseline_mae, model: m.model }])) : {}, null, 1)]];
   for (const [n, txt] of files) await S.src.write('analysis/results/' + n, txt); toast(t('Saved stats')); };
@@ -301,7 +369,7 @@ function applyLang() {
   $$('.tog[data-for]').forEach(b => b.textContent = $(b.dataset.for).hidden ? t('Show table') : t('Hide table'));
   $('#glossBody').innerHTML = glossaryHtml(lang); $('#bGloss').textContent = $('#glossBody').hidden ? t('Show') : t('Hide');
   ['#selOutcome', '#selTarget'].forEach(id => { const s = $(id), v = s.value; s.innerHTML = ''; (id === '#selOutcome' ? OUTCOMES : TARGETS).forEach(([k, lab]) => s.add(new Option(L(lab), k))); if (v) s.value = v; });
-  ['#vAttr', '#vOut', '#bkMetric'].forEach(id => { const el = $(id), v = el.value; el.innerHTML = ''; if (v) el.dataset.keep = v; });
+  ['#vAttr', '#vOut', '#bkMetric', '#gsView', '#gsCol'].forEach(id => { const el = $(id), v = el.value; el.innerHTML = ''; if (v) el.dataset.keep = v; });
   if (S.src) { render(); renderList(); if (S.cur) select(S.cur); markDirty(); scheduleStats(); }
 }
 $('#bLang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('bw-lang', lang); applyLang(); };
