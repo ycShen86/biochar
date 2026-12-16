@@ -10,7 +10,7 @@
 <body>
 <header>
   <h1 data-i>Biochar review & stats</h1>
-  <nav class="tabs"><button data-tab="review" class="on" data-i>Review</button><button data-tab="stats" data-i>Statistics</button></nav>
+  <nav class="tabs"><button data-tab="review" class="on" data-i>Review</button><button data-tab="stats" data-i>Statistics</button><button data-tab="visual" data-i>Visualize</button></nav>
   <button id="bOpen" class="primary" data-i>Open folder</button>
   <button id="bReopen" hidden></button>
   <input id="fDir" type="file" webkitdirectory directory multiple hidden>
@@ -67,6 +67,7 @@
       <span class="sp"></span><button id="bStatsSave" data-i>Save stats to folder</button>
     </div>
     <div id="tiles" class="tiles"></div>
+    <section class="card wide gloss"><h2><span data-i>What the terms mean</span> <button id="bGloss" class="tog"></button></h2><div id="glossBody"></div></section>
     <p id="statsNote" class="mut"></p>
     <p class="mut small" data-i>click a dot to open that block in the review tab</p>
     <div class="grid">
@@ -78,6 +79,26 @@
       <section class="card"><h2><span data-i>Grain effects (size-adjusted)</span> <select id="selOutcome"></select></h2><div id="cEff" class="plot"></div><button class="tog" data-for="#tEff"></button><div id="tEff" hidden></div></section>
       <section class="card wide"><h2 data-i>Block table</h2><button class="tog" data-for="#tBlocks"></button><div id="tBlocks" hidden></div></section>
     </div>
+  </div>
+  <div id="visual">
+    <div class="filters">
+      <label><span data-i>Section</span> <select id="vSec"></select></label>
+      <label><span data-i>Face</span> <select id="vFace"><option>F</option><option>B</option></select></label>
+      <span class="mut small" data-i>Blocks on the left are the real photos at true scale. Click a dot to switch section; click a block to edit it.</span>
+    </div>
+    <section class="card vcard"><div class="vdemo"><h2 data-i>Size vs shrinkage</h2><canvas id="vdShrink"></canvas><p class="cap" id="vxShrink"></p></div><div class="vchart"><h2>&nbsp;</h2><div id="vShrink" class="plot"></div><div id="vlShrink"></div></div></section>
+    <section class="card vcard"><div class="vdemo"><h2 data-i>Size vs cracks</h2><canvas id="vdCrack"></canvas><p class="cap" id="vxCrack"></p></div><div class="vchart"><h2>&nbsp;</h2><div id="vCrack" class="plot"></div><div id="vlCrack"></div></div></section>
+    <section class="card vcard"><div class="vdemo"><h2 data-i>Crack direction by size</h2><canvas id="vdDir"></canvas><p class="cap" id="vxDir"></p></div><div class="vchart"><h2>&nbsp;</h2><div id="vDir" class="plot"></div><div id="vlDir"></div></div></section>
+    <section class="card vcard"><div class="vdemo"><h2><span data-i>Grain effects (size-adjusted)</span> <select id="vAttr"></select></h2><canvas id="vdEff"></canvas><p class="cap" id="vxEff"></p></div><div class="vchart"><h2><select id="vOut"></select></h2><div id="vEff" class="plot"></div></div></section>
+    <section class="card" id="blocksCard"><h2 data-i>All blocks</h2>
+      <div class="bfilters">
+        <label><span data-i>Face</span> <select id="bkFace"><option>F</option><option>B</option></select></label>
+        <label><span data-i>Show</span> <select id="bkMode"><option value="both" data-i>Before + after</option><option value="before" data-i>Before</option><option value="after" data-i>After</option></select></label>
+        <label><span data-i>Colour by</span> <select id="bkMetric"></select></label>
+        <span class="blegend"></span><span class="sp"></span><span class="bprog mut small"></span>
+      </div>
+      <div class="bgrid"></div>
+    </section>
   </div>
 </div>
 <div id="toast"></div>

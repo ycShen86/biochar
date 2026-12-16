@@ -15,7 +15,7 @@ header h1{font-size:16px;margin:0 6px 0 0}
 .banner{background:#fff4e6;border-bottom:1px solid #ffd8a8;padding:6px 12px;font-size:13px}
 #start{flex:1;display:flex;align-items:center;justify-content:center}#start .card{max-width:560px}
 #app{flex:1;min-height:0;display:flex;flex-direction:column}
-#app[data-tab=review] #stats,#app[data-tab=stats] #review{display:none}
+#app[data-tab=review] #stats,#app[data-tab=review] #visual,#app[data-tab=stats] #review,#app[data-tab=stats] #visual,#app[data-tab=visual] #review,#app[data-tab=visual] #stats{display:none}
 #review{flex:1;display:grid;grid-template-columns:180px minmax(0,1fr) 290px;min-height:0}
 @media(max-width:1100px){#review{grid-template-columns:150px minmax(0,1fr)}#side{grid-column:1/-1}}
 #list{border-right:1px solid var(--line);overflow:auto;background:var(--panel);padding:6px}
@@ -65,3 +65,23 @@ svg.chart .pt{cursor:pointer}svg.chart .pt:hover{stroke:#191919}
 table.data{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin-top:8px;width:100%}
 table.data th,table.data td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}table.data tr.sig td{font-weight:600}
 #tBlocks{overflow:auto}#tBlocks tr[data-lab]{cursor:pointer}#tBlocks tr[data-lab]:hover{background:#f1f6fd}
+#visual{flex:1;overflow:auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:12px}
+.vcard{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.vcard{grid-template-columns:1fr}}
+.vdemo canvas{display:block;width:100%;cursor:pointer}
+.bfilters{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.blegend{display:flex;gap:2px;align-items:center;font-size:12.5px;color:var(--mut)}.blegend i{display:inline-block;width:18px;height:10px}.blegend span{margin-right:6px}
+.bgrid{display:grid;gap:6px;align-items:stretch}
+.bh{font-weight:600;color:var(--mut);text-align:center;align-self:end;font-size:13px}.bh.row{align-self:center}
+.bcell{border:1px solid var(--line);border-radius:8px;padding:4px;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.bcell:hover{border-color:var(--acc)}.bcell.empty{cursor:default;justify-content:center;background:repeating-linear-gradient(45deg,#fafbfc,#fafbfc 6px,#f2f4f6 6px,#f2f4f6 12px)}
+.bcap{display:flex;gap:6px;width:100%;font-size:12px;font-variant-numeric:tabular-nums;padding:2px 2px 0}.bcap .sp{flex:1}
+.badge{font-size:10.5px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--mut)}
+.small{font-size:12.5px}
+table.tt{border-collapse:collapse;font-variant-numeric:tabular-nums;margin:4px 0}table.tt td,table.tt th{padding:1px 6px;text-align:right;font-size:12px}table.tt td:first-child{text-align:left;color:var(--mut)}
+.gloss h2 .tog{margin:0 0 0 auto}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.gl.stat{margin-top:10px}
+.gterm{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fcfcfd}
+.gterm svg{display:block;margin:0 auto 4px;max-width:180px}
+.gterm h4{margin:2px 0 4px;font-size:13.5px}.gterm p{margin:3px 0;font-size:12.5px;line-height:1.45;color:#333}.gterm p b{color:var(--mut);font-weight:600}

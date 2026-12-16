@@ -5,6 +5,9 @@ import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linre
 import { blockFeatures } from './grain.js';
 import { View } from './review.js';
 import { scatterFit, forest, stacked, predActual, hbars, legend, COL } from './charts.js';
+import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js';
+import { glossaryHtml } from './glossary.js';
+import { ACROSS_MM as ACR } from './geom.js';
 import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -32,7 +35,7 @@ async function openSource(src) {
   S.cf = caliperFactor(S.ann);
   $('#folderName').textContent = src.name || ''; $('#ro').hidden = src.writable; $('#start').hidden = true; $('#app').hidden = false;
   renderList(); if (S.keys.length) await select(S.keys[0]);
-  toast(`${t('Loaded')}: ${S.keys.length} ${t('faces')}`); statsDirty = true; if (tab === 'stats') renderStats(); scheduleGrain();
+  toast(`${t('Loaded')}: ${S.keys.length} ${t('faces')}`); markDirty(); if (tab === 'stats') renderStats(); scheduleGrain();
 }
 async function photoDirs(src) { const top = await src.list(''), out = []; for (const e of top) if (e.dir && /BEFORE/i.test(e.name)) out.push([e.name, 'before']); else if (e.dir && /AFTER/i.test(e.name)) out.push([e.name, 'after']); return out; }
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
@@ -100,7 +103,7 @@ function render() { Object.values(views).forEach(v => v.draw()); metricsPanel();
 function changed(store = true) {
   const a = cur(); if (!a) return; if (a.status !== 'reviewed') a.status = 'edited';
   const c = calOf(a); if (c.across || c.along) S.cf = caliperFactor(S.ann);
-  render(); if (store) { save(); renderList(); statsDirty = true; scheduleStats(); scheduleGrain(); }
+  render(); if (store) { save(); renderList(); markDirty(); scheduleStats(); scheduleGrain(); }
 }
 function pushUndo() { if (!S.cur) return; S.undo.push(JSON.stringify(cur())); if (S.undo.length > 60) S.undo.shift(); }
 function resetSide(side) { const a = S.auto?.samples?.[S.cur]; if (!a) return; pushUndo(); cur()[side] = clone(a[side]); changed(); }
@@ -121,8 +124,8 @@ $('#notes').oninput = () => { if (!S.cur) return; cur().notes = $('#notes').valu
 ['#calX', '#calY'].forEach(id => $(id).oninput = () => { if (!S.cur) return; const x = parseFloat($('#calX').value), y = parseFloat($('#calY').value), a = cur();
   a.caliper = { across_mm: isFinite(x) ? x : null, along_mm: isFinite(y) ? y : null };
   if ('caliper_across_mm' in a) a.caliper_across_mm = a.caliper.across_mm; if ('caliper_along_mm' in a) a.caliper_along_mm = a.caliper.along_mm;
-  S.cf = caliperFactor(S.ann); save(); metricsPanel(); statsDirty = true; scheduleStats(); });
-$('#bRev').onclick = () => { if (!S.cur) return; const a = cur(); a.status = a.status === 'reviewed' ? 'edited' : 'reviewed'; save(); renderList(); statsDirty = true; scheduleStats();
+  S.cf = caliperFactor(S.ann); save(); metricsPanel(); markDirty(); scheduleStats(); });
+$('#bRev').onclick = () => { if (!S.cur) return; const a = cur(); a.status = a.status === 'reviewed' ? 'edited' : 'reviewed'; save(); renderList(); markDirty(); scheduleStats();
   $('#bRev').textContent = a.status === 'reviewed' ? t('Unmark reviewed') : t('Mark reviewed ✓'); if (a.status === 'reviewed') step(1); };
 const f = (v, d = 1, u = '') => v == null || !isFinite(v) ? '—' : (+v).toFixed(d) + u, pct = v => v == null || !isFinite(v) ? '—' : (v*100).toFixed(1) + '%';
 function metricsPanel() {
@@ -153,17 +156,20 @@ async function runGrain() {
       const gray = new Float32Array(bmp.width*bmp.height); for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = 0.299*d[j] + 0.587*d[j+1] + 0.114*d[j+2];
       const id = ++wid, fpr = new Promise((res, rej) => pending.set(id, { res, rej })); worker.postMessage({ id, gray, W: bmp.width, H: bmp.height, outline: a.before.outline, along: a.along_mm }, [gray.buffer]); bmp.close();
       try { S.grain[k] = { hash: h, ...(await fpr) }; } catch (e) { S.grain[k] = { hash: h, error: e.message }; }
-      statsDirty = true; scheduleStats(); clearTimeout(grainSaveT); grainSaveT = setTimeout(() => S.src.writable && S.src.write('annotations/grain_features.json', JSON.stringify(S.grain, null, 1)).catch(() => {}), 2000); }
+      markDirty(); scheduleStats(); clearTimeout(grainSaveT); grainSaveT = setTimeout(() => S.src.writable && S.src.write('annotations/grain_features.json', JSON.stringify(S.grain, null, 1)).catch(() => {}), 2000); }
   } finally { grainBusy = false; grainState(); }
 }
 function grainState(k) { const n = S.keys.filter(x => S.grain[x] && S.grain[x].hash === grainHash(S.ann[x]) && !S.grain[x].error).length; $('#grainState').textContent = k ? `${t('Grain features')}: ${n}/${S.keys.length} · ${t('computing')} ${k}` : ''; }
 
 /* ---------------- statistics tab ---------------- */
-let tab = 'review', statsDirty = true, statsT = null, R = null;
+let tab = 'review', statsDirty = true, visDirty = true, rDirty = true, statsT = null, R = null;
+function markDirty() { statsDirty = visDirty = rDirty = true; }
+const getR = () => { if (rDirty || !R) { R = compute(); rDirty = false; } return R; };
 const crackOpt = () => ({ gap: +$('#cGap').value || CRACK_DEFAULTS.gap, angle: +$('#cAng').value || CRACK_DEFAULTS.angle, touch: +$('#cTouch').value || CRACK_DEFAULTS.touch });
-function scheduleStats() { if (tab !== 'stats') return; clearTimeout(statsT); statsT = setTimeout(renderStats, 700); }
-$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
-['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget'].forEach(id => $(id).addEventListener('change', () => { statsDirty = true; renderStats(); }));
+function scheduleStats() { if (tab !== 'stats' && tab !== 'visual') return; clearTimeout(statsT); statsT = setTimeout(() => tab === 'stats' ? renderStats() : renderVisual(), 700); }
+$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); $('#app').dataset.tab = tab; if (tab === 'stats' && statsDirty) renderStats(); if (tab === 'visual') renderVisual(); else blocks.visible = false; if (tab === 'review') { Object.values(views).forEach(v => { v.size(); v.draw(); }); } });
+['#incEdited', '#cGap', '#cAng', '#cTouch', '#selOutcome', '#selTarget'].forEach(id => $(id).addEventListener('change', () => { markDirty(); renderStats(); }));
+['#vSec', '#vFace', '#vAttr', '#vOut', '#bkFace', '#bkMode', '#bkMetric'].forEach(id => $(id).addEventListener('change', () => renderVisual()));
 function compute() {
   const ok = new Set($('#incEdited').checked ? ['reviewed', 'edited'] : ['reviewed']), opt = crackOpt(), labs = [...new Set(S.keys.map(k => k.split('_')[0]))], blocks = [];
   for (const l of labs) { const F = S.ann[l + '_F'], B = S.ann[l + '_B']; if (!F || !B || !ok.has(F.status) || !ok.has(B.status)) continue;
@@ -175,25 +181,13 @@ function compute() {
   const d = blockTable(blocks), withF = d.filter(r => finite(r.density));
   return { blocks, d, cracks: blocks.flatMap(b => b.crackRows), E: withF.length >= 6 ? allEffects(withF) : [], M: withF.length >= 8 ? models(withF) : null, nF: withF.length };
 }
-const goto = lab => { $('[data-tab=review]').click(); select(lab + '_F'); };
+const goto = (lab, face = 'F') => { $('[data-tab=review]').click(); select(lab + '_' + face); };
 function renderStats() {
-  if (!S.src) return; statsDirty = false; R = compute(); const { d, E, M } = R, faces = S.keys.filter(k => S.ann[k].status === 'reviewed').length;
+  if (!S.src) return; statsDirty = false; R = getR(); const { d, E, M } = R, faces = S.keys.filter(k => S.ann[k].status === 'reviewed').length;
   $('#tiles').innerHTML = [[t('Blocks measured'), d.length], [t('Faces reviewed'), `${faces} / ${S.keys.length}`], [t('Caliper factor'), `${S.cf.f.toFixed(3)} <small>n=${S.cf.n}</small>`], [t('Grain features'), `${R.nF} / ${d.length}`]]
     .map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   $('#statsNote').textContent = !d.length ? t('no_blocks') : R.nF < d.length ? t('waiting_grain') : '';
-  const sizes = [...new Set(d.map(r => r.size))].sort((a, b) => a - b), jit = r => ((r.section.charCodeAt(0) - 67.5)/6)*0.12;
-  // 1. size vs shrinkage
-  const fits = scatterFit($('#cShrink'), { xLabel: t('Block size (in)'), yLabel: t('Shrinkage (%)'), onClick: p => goto(p.label), xFmt: v => v + '″',
-    series: [{ name: t('Across-grain shrinkage'), points: d.map(r => ({ x: r.size, y: r.shrink_across, label: r.label, j: jit(r) })) }, { name: t('Along-grain shrinkage'), points: d.map(r => ({ x: r.size, y: r.shrink_along, label: r.label, j: jit(r) })) }] });
-  $('#lShrink').innerHTML = legend([{ name: t('Across-grain shrinkage') }, { name: t('Along-grain shrinkage') }]) + `<p class="cap">${[t('Across-grain shrinkage'), t('Along-grain shrinkage')].map((n, i) => fits[i] ? `${n}: ${fits[i].b.toFixed(2)} %/${t('per inch') === 'per inch' ? 'in' : '英寸'} [95% CI ${fits[i].b_lo.toFixed(2)}, ${fits[i].b_hi.toFixed(2)}], R² = ${fits[i].r2.toFixed(2)}, p ${fits[i].p < 0.001 ? '< 0.001' : '= ' + fits[i].p.toFixed(3)}` : '').join('<br>')}</p>`;
-  // 2. size vs cracks
-  const f2 = scatterFit($('#cCrack'), { xLabel: t('Block size (in)'), yLabel: t('Total crack length (mm)'), onClick: p => goto(p.label), xFmt: v => v + '″', yZero: true,
-    series: [{ name: t('Total crack length (mm)'), points: d.map(r => ({ x: r.size, y: r.crack_mm, label: r.label, j: jit(r), extra: `${t('Cracks per block')}: ${r.cracks}` })) }] });
-  $('#lCrack').innerHTML = f2[0] ? `<p class="cap">${f2[0].b.toFixed(1)} mm/${lang === 'zh' ? '英寸' : 'in'} [95% CI ${f2[0].b_lo.toFixed(1)}, ${f2[0].b_hi.toFixed(1)}], R² = ${f2[0].r2.toFixed(2)}, p ${f2[0].p < 0.001 ? '< 0.001' : '= ' + f2[0].p.toFixed(3)}</p>` : '';
-  // 3. crack directions
-  const dirs = ['along', 'across', 'oblique'], cnt = (s, dir) => d.filter(r => r.size === s).reduce((a, r) => a + r['n_' + dir], 0);
-  stacked($('#cDir'), sizes.map(s => s + '″'), dirs.map(x => ({ name: t(x), values: sizes.map(s => cnt(s, x)) })), { yLabel: t('Cracks'), xLabel: t('Block size (in)') });
-  $('#lDir').innerHTML = legend(dirs.map(x => ({ name: t(x) })));
+  drawShrink($('#cShrink'), $('#lShrink'), d, goto); drawCrack($('#cCrack'), $('#lCrack'), d, goto); drawDir($('#cDir'), $('#lDir'), d);
   // 4. models
   if (M) {
     hbars($('#cModel'), TARGETS.map(([k, lab, unit]) => { const m = M[k], v = 1 - m.logo_mae/m.baseline_mae; return { name: L(lab), v,
@@ -205,12 +199,8 @@ function renderStats() {
     $('#tModel').innerHTML = `<table class="data"><tr><th>${t('Target')}</th><th>${lang === 'zh' ? '选中的特征' : 'features'}</th><th>LOSO MAE</th><th>${lang === 'zh' ? '猜平均值' : 'guess mean'}</th></tr>` +
       TARGETS.map(([k, lab, unit]) => `<tr><td>${L(lab)}</td><td>${M[k].feats.join(' + ')}</td><td>${M[k].logo_mae.toFixed(2)} ${unit}</td><td>${M[k].baseline_mae.toFixed(2)} ${unit}</td></tr>`).join('') + '</table>';
   } else { $('#cModel').innerHTML = ''; $('#cPred').innerHTML = ''; $('#tModel').innerHTML = ''; }
-  // 5. grain effects
   const so = $('#selOutcome'); if (!so.options.length) for (const [k, lab] of OUTCOMES) so.add(new Option(L(lab), k));
-  const oc = so.value || 'shrink_across', note = x => t(x);
-  forest($('#cEff'), ATTRS.map(a => { const e = E.find(x => x.attribute === a.key && x.outcome === oc) || {}; return { ...e, name: `${L(a.names)[1]} (${e.n1 ?? 0}) vs ${L(a.names)[0]} (${e.n0 ?? 0})`,
-    tip: `<b>${L(a.desc)}</b><br>g = ${finite(e.g) ? e.g.toFixed(2) : 'n/a'} [${finite(e.g_lo) ? e.g_lo.toFixed(2) : '–'}, ${finite(e.g_hi) ? e.g_hi.toFixed(2) : '–'}]<br>Cliff δ = ${finite(e.delta) ? e.delta.toFixed(2) : '–'}<br>p = ${finite(e.p) ? e.p.toFixed(3) : '–'}<br>LOSO: ${e.loso_note ? note(e.loso_note) : '–'}<br>n80: ${e.n80 ?? '–'} / ${e.n80_half ?? '–'}` }; }),
-    { xLabel: t('Hedges g (group 1 − group 0)'), labelW: 210 });
+  drawEff($('#cEff'), E, so.value || 'shrink_across'); const note = x => t(x);
   $('#tEff').innerHTML = `<table class="data"><tr><th>${lang === 'zh' ? '属性' : 'attribute'}</th><th>${t('Outcome')}</th><th>n1/n0</th><th>g [95% CI]</th><th>Cliff δ</th><th>p</th><th>LOSO</th><th>n80</th></tr>` +
     E.map(e => `<tr class="${e.p < 0.05 ? 'sig' : ''}"><td>${L(ATTRS.find(a => a.key === e.attribute).desc)}</td><td>${L(OUTCOMES.find(o => o[0] === e.outcome)[1])}</td><td>${e.n1}/${e.n0}</td><td>${finite(e.g) ? `${e.g.toFixed(2)} [${e.g_lo.toFixed(2)}, ${e.g_hi.toFixed(2)}]` : 'n/a'}</td><td>${finite(e.delta) ? e.delta.toFixed(2) : '–'}</td><td>${finite(e.p) ? e.p.toFixed(3) : '–'}</td><td>${e.loso_note ? note(e.loso_note) : '–'}</td><td>${finite(e.n80) ? e.n80 : '–'} / ${finite(e.n80_half) ? e.n80_half : '–'}</td></tr>`).join('') + '</table>';
   // block table
@@ -218,10 +208,89 @@ function renderStats() {
   $('#tBlocks').innerHTML = `<table class="data"><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>` + d.map(r => `<tr data-lab="${r.label}">${cols.map(c => `<td>${typeof r[c] === 'number' ? (finite(r[c]) ? (+r[c].toFixed(2)) : '–') : r[c]}</td>`).join('')}</tr>`).join('') + '</table>';
   $$('#tBlocks tr[data-lab]').forEach(tr => tr.onclick = () => goto(tr.dataset.lab));
 }
+
+const jit = r => ((r.section.charCodeAt(0) - 67.5)/6)*0.12, perIn = () => lang === 'zh' ? '英寸' : 'in';
+const pfmt = p => p < 0.001 ? '< 0.001' : '= ' + p.toFixed(3);
+function drawShrink(host, leg, d, onClick) {
+  const fits = scatterFit(host, { xLabel: t('Block size (in)'), yLabel: t('Shrinkage (%)'), onClick: p => onClick(p.label), xFmt: v => v + '″',
+    series: [{ name: t('Across-grain shrinkage'), points: d.map(r => ({ x: r.size, y: r.shrink_across, label: r.label, j: jit(r) })) }, { name: t('Along-grain shrinkage'), points: d.map(r => ({ x: r.size, y: r.shrink_along, label: r.label, j: jit(r) })) }] });
+  leg.innerHTML = legend([{ name: t('Across-grain shrinkage') }, { name: t('Along-grain shrinkage') }]) + `<p class="cap">${[t('Across-grain shrinkage'), t('Along-grain shrinkage')].map((n, i) => fits[i] ? `${n}: ${fits[i].b.toFixed(2)} %/${perIn()} [95% CI ${fits[i].b_lo.toFixed(2)}, ${fits[i].b_hi.toFixed(2)}], R² = ${fits[i].r2.toFixed(2)}, p ${pfmt(fits[i].p)}` : '').join('<br>')}</p>`;
+}
+function drawCrack(host, leg, d, onClick) {
+  const f2 = scatterFit(host, { xLabel: t('Block size (in)'), yLabel: t('Total crack length (mm)'), onClick: p => onClick(p.label), xFmt: v => v + '″', yZero: true,
+    series: [{ name: t('Total crack length (mm)'), points: d.map(r => ({ x: r.size, y: r.crack_mm, label: r.label, j: jit(r), extra: `${t('Cracks per block')}: ${r.cracks}` })) }] });
+  leg.innerHTML = f2[0] ? `<p class="cap">${f2[0].b.toFixed(1)} mm/${perIn()} [95% CI ${f2[0].b_lo.toFixed(1)}, ${f2[0].b_hi.toFixed(1)}], R² = ${f2[0].r2.toFixed(2)}, p ${pfmt(f2[0].p)}</p>` : '';
+}
+function drawDir(host, leg, d) {
+  const sizes = [...new Set(d.map(r => r.size))].sort((a, b) => a - b), dirs = ['along', 'across', 'oblique'], cnt = (s, dir) => d.filter(r => r.size === s).reduce((a, r) => a + r['n_' + dir], 0);
+  stacked(host, sizes.map(s => s + '″'), dirs.map(x => ({ name: t(x), values: sizes.map(s => cnt(s, x)) })), { yLabel: t('Cracks'), xLabel: t('Block size (in)') });
+  leg.innerHTML = legend(dirs.map(x => ({ name: t(x) })));
+}
+function drawEff(host, E, oc) {
+  const note = x => t(x);
+  forest(host, ATTRS.map(a => { const e = E.find(x => x.attribute === a.key && x.outcome === oc) || {}; return { ...e, name: `${L(a.names)[1]} (${e.n1 ?? 0}) vs ${L(a.names)[0]} (${e.n0 ?? 0})`,
+    tip: `<b>${L(a.desc)}</b><br>g = ${finite(e.g) ? e.g.toFixed(2) : 'n/a'} [${finite(e.g_lo) ? e.g_lo.toFixed(2) : '–'}, ${finite(e.g_hi) ? e.g_hi.toFixed(2) : '–'}]<br>Cliff δ = ${finite(e.delta) ? e.delta.toFixed(2) : '–'}<br>p = ${finite(e.p) ? e.p.toFixed(3) : '–'}<br>LOSO: ${e.loso_note ? note(e.loso_note) : '–'}<br>n80: ${e.n80 ?? '–'} / ${e.n80_half ?? '–'}` }; }),
+    { xLabel: t('Hedges g (group 1 − group 0)'), labelW: 250 });
+}
+
+/* ---------------- visualize tab ---------------- */
+const blocks = new Blocks($('#blocksCard'), { get S() { return S; }, t, photoPath, crackOpt: () => crackOpt(), open: k => { $('[data-tab=review]').click(); select(k); } });
+const demoHits = new Map();
+const baseOnTex = blocks.onTex; let demoT = null;
+blocks.onTex = k => { baseOnTex(k); if (tab === 'visual') { clearTimeout(demoT); demoT = setTimeout(drawDemos, 250); } };
+const FEAT_OF = { dense: ['density', '/cm', 2], fslant: ['fibre', '°', 1], curved: ['band_spread', '°', 0], bslant: ['band_tilt', '°', 0] };
+function demoRow(cv, labs, face, kind) {
+  const W = cv.parentElement.clientWidth || 600, H = 300, cx = fitCanvas(cv, W, H), hits = []; demoHits.set(cv, hits); if (!labs.length) return;
+  const gap = 14, foot = kind === 'eff' ? 40 : 34, maxAlong = Math.max(...labs.map(l => S.ann[l + '_' + face]?.along_mm || 0));
+  const s = Math.min((W - gap*(labs.length - 1))/(labs.length*ACR), (H - foot - 8)/maxAlong), slot = (W - gap*(labs.length - 1))/labs.length;
+  labs.forEach((lab, i) => { const k = lab + '_' + face, a = S.ann[k]; if (!a) return; const x = slot/2 + i*(slot + gap), y = (H - foot)/2 + 2;
+    const m = blocks.metricsOf(k);
+    if (kind === 'shrink') { blocks.drawFace(cx, k, 'before', x, y, s, { ghost: true }); blocks.drawFace(cx, k, 'after', x, y, s, { cracks: 'none' }); }
+    else if (kind === 'eff') blocks.drawFace(cx, k, 'before', x, y, s);
+    else blocks.drawFace(cx, k, 'after', x, y, s, { cracks: kind === 'dir' ? 'dir' : 'plain', crackWidth: 2 });
+    hits.push({ x0: x - slot/2, x1: x + slot/2, k });
+    cx.fillStyle = '#191919'; cx.textAlign = 'center'; cx.font = '600 12px -apple-system,Segoe UI,sans-serif'; cx.fillText(kind === 'eff' ? lab : lab.slice(1) + '″', x, H - foot + 14);
+    cx.font = '11.5px -apple-system,Segoe UI,sans-serif'; cx.fillStyle = '#555';
+    const f1 = v => Number.isFinite(v) ? v.toFixed(1) : '–';
+    const line = kind === 'shrink' ? `↔ ${f1(m?.across)}%  ↕ ${f1(m?.along)}%` : kind === 'cracks' ? `${m?.cracks ?? '–'} · ${Number.isFinite(m?.crack_mm) ? m.crack_mm.toFixed(0) : '–'} mm` : kind === 'dir' ? '' : (demoCap[i] || '');
+    if (kind === 'dir') { const fc = a.after?.outline ? faceCracksFor(k) : null; if (fc) { const parts = [['n_along', 0], ['n_across', 1], ['n_oblique', 2]]; let xx = x - 30; for (const [key, ci] of parts) { cx.fillStyle = DIRCOL[ci]; cx.fillRect(xx, H - foot + 22, 8, 8); cx.fillStyle = '#555'; cx.textAlign = 'left'; cx.fillText(fc[key], xx + 10, H - foot + 30); xx += 22; } } }
+    else cx.fillText(line, x, H - foot + 30); });
+}
+let demoCap = [];
+const faceCracksFor = k => { const a = S.ann[k]; const fm = faceMetrics(a, S.cf); return fm.am ? faceCracks(a, fm.mmA, crackOpt()).face : null; };
+document.addEventListener('click', e => { const cv = e.target; if (!(cv instanceof HTMLCanvasElement) || !demoHits.has(cv)) return; const r = cv.getBoundingClientRect(), x = e.clientX - r.left; const h = demoHits.get(cv).find(h => x >= h.x0 && x <= h.x1); if (h) { $('[data-tab=review]').click(); select(h.k); } });
+function sectionLabs(sec) { return SIZES.map(z => sec + z).filter(l => S.ann[l + '_F'] || S.ann[l + '_B']); }
+function drawDemos() {
+  if (!S.src || tab !== 'visual') return; const sec = $('#vSec').value || 'A', face = $('#vFace').value;
+  const labs = sectionLabs(sec);
+  demoRow($('#vdShrink'), labs, face, 'shrink'); demoRow($('#vdCrack'), labs, face, 'cracks'); demoRow($('#vdDir'), labs, face, 'dir');
+  const R = getR(), ak = $('#vAttr').value || 'dense', [fk, unit, dg] = FEAT_OF[ak], A = ATTRS.find(a => a.key === ak), rows = R.d.filter(r => finite(r[fk]) && finite(r[ak]));
+  const g0 = rows.filter(r => r[ak] === 0).sort((a, b) => a[fk] - b[fk]), g1 = rows.filter(r => r[ak] === 1).sort((a, b) => b[fk] - a[fk]);
+  const ex = [g0[0], g0[Math.floor(g0.length/2)], g1[Math.floor(g1.length/2)], g1[0]].filter(Boolean).filter((r, i, arr) => arr.findIndex(q => q.label === r.label) === i);
+  demoCap = ex.map(r => `${L(A.names)[r[ak]]} · ${r[fk].toFixed(dg)}${unit}`);
+  demoRow($('#vdEff'), ex.map(r => r.label), face, 'eff');
+  $('#vxEff').textContent = ex.length ? (lang === 'zh' ? `烧前照片（已拉正）。左边两块是“${L(A.names)[0]}”组的最小值和中位数，右边两块是“${L(A.names)[1]}”组的中位数和最大值。判定规则：${L(A.desc)}。` : `Before photos, rectified. Left two: lowest and median of “${L(A.names)[0]}”; right two: median and highest of “${L(A.names)[1]}”. Rule: ${L(A.desc)}.`) : t('waiting_grain');
+}
+function renderVisual() {
+  if (!S.src) return; visDirty = false; const R = getR(), d = R.d;
+  const vs = $('#vSec'); if (!vs.options.length) for (const s of SECTIONS) vs.add(new Option(s, s));
+  const fill = (el, items, def) => { if (el.options.length) return; items.forEach(([k, n]) => el.add(new Option(n, k))); el.value = el.dataset.keep || def; };
+  const va = $('#vAttr'), vo = $('#vOut'), bm = $('#bkMetric');
+  fill(va, ATTRS.map(a => [a.key, L(a.desc)]), 'dense'); fill(vo, OUTCOMES.map(([k, lab]) => [k, L(lab)]), 'shrink_across'); fill(bm, METRICS.map(([k, n]) => [k, t(n)]), 'across');
+  const pick = lab => { $('#vSec').value = lab[0]; drawDemos(); };
+  drawShrink($('#vShrink'), $('#vlShrink'), d, pick); drawCrack($('#vCrack'), $('#vlCrack'), d, pick); drawDir($('#vDir'), $('#vlDir'), d); drawEff($('#vEff'), R.E, vo.value || 'shrink_across');
+  const zh = lang === 'zh', sec = $('#vSec').value, face = $('#vFace').value;
+  $('#vxShrink').textContent = zh ? `${sec} 段 ${face} 面，所有木块同一比例。虚线框是烧前的尺寸，深色是烧后的实际照片。↔ 横纹收缩，↕ 顺纹收缩。` : `Section ${sec}, face ${face}, all at the same scale. Dashed box = size before charring; dark = the after photo. ↔ across-grain, ↕ along-grain shrinkage.`;
+  $('#vxCrack').textContent = zh ? `烧后照片，黄色是标注的裂纹。下方是合并后的裂纹条数 · 总长。` : `After photos with the annotated cracks in yellow. Below: merged crack count · total length.`;
+  $('#vxDir').textContent = zh ? `裂纹按与纹理的夹角着色：蓝 = 沿纹（< 30°），橙 = 横纹（> 60°），绿 = 斜向。纹理在图中是竖直的。` : `Cracks coloured by angle to the grain: blue = along (< 30°), orange = across (> 60°), green = oblique. Grain runs vertically.`;
+  drawDemos(); blocks.render();
+}
 $('#bStatsSave').onclick = async () => { if (!R) return; const files = [['web_blocks.csv', toCSV(R.d)], ['web_cracks.csv', toCSV(R.cracks)], ['web_effects.csv', toCSV(R.E)], ['web_models.json', JSON.stringify(R.M ? Object.fromEntries(Object.entries(R.M).map(([k, m]) => [k, { feats: m.feats, logo_mae: m.logo_mae, baseline_mae: m.baseline_mae, model: m.model }])) : {}, null, 1)]];
   for (const [n, txt] of files) await S.src.write('analysis/results/' + n, txt); toast(t('Saved stats')); };
-$$('.tog').forEach(b => b.onclick = () => { const el = $(b.dataset.for); el.hidden = !el.hidden; b.textContent = el.hidden ? t('Show table') : t('Hide table'); });
-addEventListener('resize', () => { if (tab === 'stats') { clearTimeout(statsT); statsT = setTimeout(renderStats, 300); } });
+$('#glossBody').hidden = localStorage.getItem('bw-gloss') === 'hidden';
+$('#bGloss').onclick = () => { const g = $('#glossBody'); g.hidden = !g.hidden; localStorage.setItem('bw-gloss', g.hidden ? 'hidden' : 'shown'); $('#bGloss').textContent = g.hidden ? t('Show') : t('Hide'); };
+$$('.tog[data-for]').forEach(b => b.onclick = () => { const el = $(b.dataset.for); el.hidden = !el.hidden; b.textContent = el.hidden ? t('Show table') : t('Hide table'); });
+addEventListener('resize', () => { if (tab === 'stats' || tab === 'visual') { clearTimeout(statsT); statsT = setTimeout(() => tab === 'stats' ? renderStats() : renderVisual(), 300); } });
 
 /* ---------------- language ---------------- */
 $$('[data-i]').forEach(el => el.dataset.k = el.textContent.trim());
@@ -229,9 +298,11 @@ function applyLang() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   $$('[data-i]').forEach(el => el.textContent = t(el.dataset.k)); $('#notes').placeholder = t('Notes'); $('#calX').placeholder = t('across mm'); $('#calY').placeholder = t('along mm');
   $('#help').innerHTML = HELP[lang]; $('#startText').textContent = t('start_text'); $('#ro').textContent = t('read_only');
-  $$('.tog').forEach(b => b.textContent = $(b.dataset.for).hidden ? t('Show table') : t('Hide table'));
+  $$('.tog[data-for]').forEach(b => b.textContent = $(b.dataset.for).hidden ? t('Show table') : t('Hide table'));
+  $('#glossBody').innerHTML = glossaryHtml(lang); $('#bGloss').textContent = $('#glossBody').hidden ? t('Show') : t('Hide');
   ['#selOutcome', '#selTarget'].forEach(id => { const s = $(id), v = s.value; s.innerHTML = ''; (id === '#selOutcome' ? OUTCOMES : TARGETS).forEach(([k, lab]) => s.add(new Option(L(lab), k))); if (v) s.value = v; });
-  if (S.src) { render(); renderList(); if (S.cur) select(S.cur); statsDirty = true; scheduleStats(); }
+  ['#vAttr', '#vOut', '#bkMetric'].forEach(id => { const el = $(id), v = el.value; el.innerHTML = ''; if (v) el.dataset.keep = v; });
+  if (S.src) { render(); renderList(); if (S.cur) select(S.cur); markDirty(); scheduleStats(); }
 }
 $('#bLang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('bw-lang', lang); applyLang(); };
 applyLang();

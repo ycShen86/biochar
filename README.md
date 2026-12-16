@@ -23,6 +23,9 @@ Other browsers (Safari, Firefox) open the folder read-only; saves become downloa
   - Block table. Click any dot to jump to that block in Review.
   - **Save stats to folder** writes `analysis/results/web_blocks.csv`, `web_cracks.csv`, `web_effects.csv`, `web_models.json`.
 
+  - **What the terms mean**: a picture glossary showing what each variable is on the block and what happens to it during charring.
+- **Visualize**: each relationship side by side: real blocks at true scale on the left (size vs shrinkage, size vs cracks, crack direction, grain effects) and the matching chart on the right. Click a dot to switch section, click a block to edit it. At the bottom, **All blocks** shows every block in a section × size matrix (before, after and cracks), coloured by a chosen measure.
+
 Grain features are computed from the before photos in a background worker and cached in `annotations/grain_features.json`.
 
 ## Scale

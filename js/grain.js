@@ -59,7 +59,7 @@ export function bandDir(im, W, H) {
   return [Math.abs(m), Math.sqrt(v/sw)];
 }
 // ---- warp the before photo to the canonical texture (port of build_all.canon_before) ----
-function homography(src, dst) {   // 3x3 H with dst ~ H*src, from 4 point pairs
+export function homography(src, dst) {   // 3x3 H with dst ~ H*src, from 4 point pairs
   const A = [], b = [];
   for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); b.push(v); }
   const M = A.map((r, i) => [...r, b[i]]);
