@@ -1,14 +1,14 @@
-import { ZH, HELP } from './i18n.js?v=20261216061723';
-import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216061723';
-import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216061723';
-import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg } from './stats.js?v=20261216061723';
-import { blockFeatures } from './grain.js?v=20261216061723';
-import { View } from './review.js?v=20261216061723';
-import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip } from './charts.js?v=20261216061723';
-import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216061723';
-import { glossaryHtml, miniIcon } from './glossary.js?v=20261216061723';
-import { ACROSS_MM as ACR } from './geom.js?v=20261216061723';
-import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216061723';
+import { ZH, HELP } from './i18n.js?v=20261216062920';
+import { TAPE_MM, ACROSS_MM, MMPX_FIXED, tapeWidth, calOf, caliperFactor, faceMetrics, mergeCracks, toCSV } from './geom.js?v=20261216062920';
+import { CRACK_DEFAULTS, faceCracks } from './cracks.js?v=20261216062920';
+import { blockTable, allEffects, models, ATTRS, OUTCOMES, TARGETS, finite, linreg } from './stats.js?v=20261216062920';
+import { blockFeatures } from './grain.js?v=20261216062920';
+import { View } from './review.js?v=20261216062920';
+import { scatterFit, forest, stacked, predActual, hbars, legend, COL, showTip, hideTip } from './charts.js?v=20261216062920';
+import { Blocks, METRICS, SIZES, SECTIONS, fitCanvas, DIRCOL } from './blocks.js?v=20261216062920';
+import { glossaryHtml, miniIcon } from './glossary.js?v=20261216062920';
+import { ACROSS_MM as ACR } from './geom.js?v=20261216062920';
+import { FolderSource, FileListSource, UrlSource, canWriteFolders, rememberHandle, recallHandle, download } from './io.js?v=20261216062920';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const qLang = new URLSearchParams(location.search).get('lang'); if (qLang === 'en' || qLang === 'zh') localStorage.setItem('bw-lang', qLang);
@@ -144,7 +144,7 @@ function metricsPanel() {
 }
 
 /* ---------------- grain features (computed in a worker, cached in annotations/grain_features.json) ---------------- */
-const worker = new Worker(new URL('./grain_worker.js?v=20261216061723', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
+const worker = new Worker(new URL('./grain_worker.js?v=20261216062920', import.meta.url), { type: 'module' }); let wid = 0; const pending = new Map();
 worker.onmessage = e => { const p = pending.get(e.data.id); pending.delete(e.data.id); e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data.f); };
 const grainHash = a => JSON.stringify([a.before?.file, a.before?.outline, a.along_mm]);
 let grainBusy = false, grainT = null, grainSaveT = null;

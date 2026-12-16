@@ -142,7 +142,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216061723';
+import { grainFeatures, rectify, guessCorners, charLook, predictAll, PX } from './features.js?v=20261216062920';
 
 const T = {
   en: { title:'Charred red oak: before → after', sub:'Each block is built from its real outline. Top = front photo, bottom = back photo. Columns: size small → large. Rows: cutting section A–F, or sorted by a grain metric.',
@@ -335,8 +335,31 @@ function doFlip() {
 }
 function flyTo(p, c) { const t0 = performance.now(), p0 = camera.position.clone(), c0 = controls.target.clone();
   camAnim = now => { const k = Math.min(1, (now - t0)/700), e = 1 - Math.pow(1 - k, 3); camera.position.lerpVectors(p0, p, e); controls.target.lerpVectors(c0, c, e); if (k >= 1) camAnim = null; need = true; }; }
-const AIM = new THREE.Vector3(-170, 0, 40);   // shifts the grid right, clear of the control panel
-const view = kind => flyTo((kind === 'top' ? TOP : kind === 'low' ? LOW : HOME).clone().add(AIM), AIM.clone());
+// Fit the whole grid (all blocks + labels) into the free part of the window, to the right of the control panel.
+let lastView = 'home';
+function fitPose(kind) {
+  const box = new THREE.Box3(); for (const b of blocks) box.expandByObject(b.cell);
+  if (box.isEmpty()) return null;
+  const P = []; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) P.push(new THREE.Vector3(x, y, z));
+  labelGroup.updateMatrixWorld(true);
+  labelGroup.traverse(o => { if (!o.isSprite || !o.visible) return; const c = o.getWorldPosition(new THREE.Vector3()), hx = o.scale.x/2, hy = o.scale.y/2;
+    for (const dx of [-hx, hx]) for (const dy of [-hy, hy]) P.push(c.clone().add(new THREE.Vector3(dx, dy, 0))); box.expandByPoint(c); });
+  const dir = (kind === 'top' ? TOP : kind === 'low' ? LOW : HOME).clone().normalize(), cam = camera.clone();
+  const ctrl = document.getElementById('ctrl'), r = ctrl && getComputedStyle(ctrl).display !== 'none' && innerWidth > 760 ? ctrl.getBoundingClientRect() : null;
+  const xl = r ? (r.right + 12)/innerWidth*2 - 1 : -1, m = 0.05, rx0 = xl + m, rx1 = 1 - m, ry0 = -1 + m, ry1 = 1 - m;
+  const target = box.getCenter(new THREE.Vector3()); let D = box.getSize(new THREE.Vector3()).length()*1.2;
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), fw = new THREE.Vector3();
+  for (let it = 0; it < 14; it++) {
+    cam.position.copy(target).addScaledVector(dir, D); cam.lookAt(target); cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(right, up, fw);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const p of P) { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+    const sc = Math.max((x1 - x0)/(rx1 - rx0), (y1 - y0)/(ry1 - ry0)), th = Math.tan(cam.fov*Math.PI/360), hy = D*th, hx = hy*cam.aspect;
+    target.addScaledVector(right, -(((rx0 + rx1)/2) - (x0 + x1)/2)*hx).addScaledVector(up, -(((ry0 + ry1)/2) - (y0 + y1)/2)*hy);
+    D *= Math.min(3, Math.max(0.33, sc));
+  }
+  return { pos: target.clone().addScaledVector(dir, D), target };
+}
+const view = kind => { lastView = kind; const f = fitPose(kind); if (f) flyTo(f.pos, f.target); };
+function snapView() { const f = fitPose(lastView); if (f) { camera.position.copy(f.pos); controls.target.copy(f.target); controls.update(); need = true; } }
 
 const fmt = (v, u, d = 1) => v == null || Number.isNaN(v) ? '–' : `${(+v).toFixed(d)}${u}`;
 function predLine(pred) {
@@ -633,7 +656,7 @@ canvas.addEventListener('pointerup', e => {
   let blk = null; if (hit) hit.object.traverseAncestors(a => { const f = blocks.find(b => b.cell === a); if (f) blk = f; });
   info(blk);
 });
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.fov = innerWidth < innerHeight ? 55 : 35; camera.updateProjectionMatrix(); need = true; }
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.fov = innerWidth < innerHeight ? 55 : 35; camera.updateProjectionMatrix(); need = true; if (blocks.length) snapView(); }
 addEventListener('resize', resize);
 controls.addEventListener('change', () => need = true);
 
@@ -660,7 +683,7 @@ controls.addEventListener('change', () => need = true);
   }
   document.getElementById('load').remove();
   applyLang(); applyMode(); applySort(); resize();
-  camera.position.copy(HOME).add(AIM); controls.target.copy(AIM); controls.update();
+  snapView();
 })();
 
 renderer.setAnimationLoop(now => {
